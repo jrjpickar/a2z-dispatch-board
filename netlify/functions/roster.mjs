@@ -14,10 +14,11 @@ export default async function handler(request) {
     if (!Object.hasOwn(SOURCES, kind)) throw new StateError('Unknown roster');
     const sql = db(); await ensureSchema(sql);
     const data = await sql.begin(async tx => {
-      // One Make request per roster per five minutes across all browsers/instances.
+      // One Make request per roster per 30 minutes across all browsers/instances (rosters
+      // change rarely; workers added from Admin merge in right away via manual-workers).
       await tx`select pg_advisory_xact_lock(hashtextextended(${`roster:${kind}`}, 0))`;
       const [cached] = await tx`select data, updated_at from dispatch_roster_cache where kind = ${kind}`;
-      const ttl = Math.max(30, Math.min(3600, Number(process.env.ROSTER_CACHE_SECONDS) || 300)) * 1000;
+      const ttl = Math.max(30, Math.min(3600, Number(process.env.ROSTER_CACHE_SECONDS) || 1800)) * 1000;
       if (cached && Date.now() - new Date(cached.updated_at).getTime() < ttl) return cached.data;
       const [env, fallback] = SOURCES[kind];
       const response = await fetch(process.env[env] || fallback, {

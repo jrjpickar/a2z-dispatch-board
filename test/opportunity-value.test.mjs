@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDispatch } from '../lib/create.mjs';
 
+const LABOR = { firstName: 'Ann', lastName: 'Lee', jobAddress: '1 Test St', clientPhone: '+15555555555', paymentTerms: 'net-30', crewSize: 2, reportDate: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), reportTime: '08:00' };
 test('new labor bookings require confirmation of blank, zero, and $10,000+ values', async () => {
   const insertReached = new Error('Reached creation insert');
   const transaction = async strings => {
@@ -11,7 +12,7 @@ test('new labor bookings require confirmation of blank, zero, and $10,000+ value
   transaction.json = value => value;
   const sql = { begin: callback => callback(transaction) };
   const create = (monetaryValue, confirmedOpportunityValue) => createDispatch(sql, 'job', {
-    action: 'create', requestId: crypto.randomUUID(), monetaryValue, confirmedOpportunityValue
+    ...LABOR, action: 'create', requestId: crypto.randomUUID(), monetaryValue, confirmedOpportunityValue
   });
 
   for (const [raw, value] of [[undefined, null], [null, null], ['', null], [0, 0], ['0', 0], [10000, 10000], [15000, 15000]]) {

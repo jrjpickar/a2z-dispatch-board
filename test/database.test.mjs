@@ -18,6 +18,7 @@ function adapter(engine) {
 const sql = adapter(pg);
 const request = (id, body) => ({ jobId: id, expectedVersion: 0, requestId: crypto.randomUUID(), ...body });
 await ensureSchema(sql);
+const LABOR = { firstName: 'Ann', lastName: 'Lee', jobAddress: '1 Test St', clientPhone: '+15555555555', paymentTerms: 'net-30', crewSize: 2, reportDate: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), reportTime: '08:00' };
 test('real PostgreSQL migrations are repeatable and preserve legacy data', async () => {
   await ensureSchema(sql);
   const rows = await sql`select column_name from information_schema.columns where table_name = 'job_shared_state'`;
@@ -77,7 +78,7 @@ test('dispatch remains saved when GHL fails; retry uses latest schedule', async 
 });
 test('server seeds created jobs and replays creation without a second Make call', async () => {
   const original = globalThis.fetch; let calls = 0;
-  const payload = { action: 'create', requestId: crypto.randomUUID(), jobAddress: 'Created job', monetaryValue: 10000, confirmedOpportunityValue: 10000, reportDate: '2026-09-09', reportTime: '08:00', reportEndDate: '2026-09-09', reportEndTime: '17:00' };
+  const payload = { ...LABOR, action: 'create', requestId: crypto.randomUUID(), jobAddress: 'Created job', monetaryValue: 10000, confirmedOpportunityValue: 10000, reportEndDate: LABOR.reportDate, reportEndTime: '17:00' };
   globalThis.fetch = async (_url, { body }) => {
     calls++;
     const sent = JSON.parse(body);
@@ -93,7 +94,7 @@ test('server seeds created jobs and replays creation without a second Make call'
 });
 test('unconfirmed creation is not blindly retried', async () => {
   const original = globalThis.fetch; let calls = 0;
-  const payload = { action: 'create', requestId: crypto.randomUUID(), monetaryValue: 2500 };
+  const payload = { ...LABOR, action: 'create', requestId: crypto.randomUUID(), monetaryValue: 2500 };
   globalThis.fetch = async () => { calls++; return new Response('Accepted'); };
   try {
     await assert.rejects(createDispatch(sql, 'job', payload), e => e.status === 502);

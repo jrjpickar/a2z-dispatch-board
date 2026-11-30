@@ -6574,6 +6574,14 @@ document.getElementById('crewPlus').addEventListener('click', () => {
 // the Create Job webhook doesn't echo the new record's ID back to us. Matches
 // on address (job.name) plus client name, preferring a candidate that isn't
 // already time-locked (a brand-new job usually won't be yet).
+// Same loose match as lib/create.mjs addressKey: house number + street name.
+const BOOK_DIRS = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west']);
+function bookingAddressKey(address) {
+  const words = String(address || '').toLowerCase().split(',')[0].replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  if (!/^\d/.test(words[0])) return words.join(' ');
+  return words[0] + ' ' + (words.slice(1).find(w => !BOOK_DIRS.has(w)) || '');
+}
 document.getElementById('submitBook').addEventListener('click', async () => {
   if (jobType !== 'hourly') { showToast('Contract projects must be created in GHL or Make.', true); return; }
   const reportDateVal = document.getElementById('jobDate').value;
@@ -6662,6 +6670,22 @@ document.getElementById('submitBook').addEventListener('click', async () => {
   if (!payload.clientPhone || !/^\+1\d{10}$/.test(payload.clientPhone)) {
     showToast("Client phone must be in +15555555555 format.", true);
     return;
+  }
+
+  // Guard rails (the server checks the same and refuses without the confirm).
+  const ymdPacific = d => { const p = pacificParts(d); return `${p.y}-${String(p.mo).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; };
+  const todayYmd = ymdPacific(new Date()), farYmd = ymdPacific(new Date(Date.now() + 120 * 864e5));
+  if (payload.reportDate < todayYmd || payload.reportDate > farYmd) {
+    const why = payload.reportDate < todayYmd ? 'is in the past' : 'is more than 4 months out. Check the year';
+    if (!confirm(`Report Date ${payload.reportDate} ${why}.\n\nBook this labor job on that date anyway?`)) { document.getElementById('jobDate').focus(); return; }
+    payload.confirmedReportDate = payload.reportDate;
+  }
+  const bookKey = bookingAddressKey(payload.jobAddress);
+  const twin = bookKey && (dashboardData.jobs || []).find(j => getReportDate(j) === payload.reportDate
+    && !/complete|cancel|lost|abandon/i.test(String(j.status || '')) && bookingAddressKey(getSharedState(j)?.jobAddress || j.name) === bookKey);
+  if (twin) {
+    if (!confirm(`${getSharedState(twin)?.jobAddress || twin.name} is already booked for ${payload.reportDate}.\n\nBook a SECOND labor job there that day? Select Cancel to add crew to the existing job instead.`)) return;
+    payload.confirmedDuplicate = true;
   }
 
   const valueInput = document.getElementById('jobValue');
