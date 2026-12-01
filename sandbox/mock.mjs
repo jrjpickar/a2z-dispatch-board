@@ -146,6 +146,8 @@ function queue(kind, payload) {
   return { ok: true };
 }
 let seq = 0;
+let receiptCount = 0;
+const sandboxSheets = new Map();
 const ghlTimes = addJob('ghl', '123 Main St', today, '12:00', '16:00', { ghl: true });
 addJob('moved', '280 Juniper Ave', today, '09:00', '17:00');
 const movedTimes = makeTimes(tomorrow, '09:00', '17:00');
@@ -269,9 +271,42 @@ function api(url, method, body) {
         at: r.sent ? new Date(r.sent.at).toISOString() : r.due == null ? '' : new Date(r.due).toISOString()
       })) })) };
   }
+  // Job cost Google Sheet: no Google here, so create/sync just answer like the real thing.
+  if (route === '/api/job-cost-sheet') {
+    const id = url.searchParams.get('jobId') || body.jobId;
+    if (method === 'GET') return sandboxSheets.has(id) ? { ok: true, linked: true, url: sandboxSheets.get(id), syncedAt: new Date().toISOString(), syncedBy: 'Sandbox dispatcher' } : { ok: true, linked: false, makeReady: true };
+    if (body.action === 'sync' && !sandboxSheets.has(id)) return { ok: true, linked: false };
+    if (!sandboxSheets.has(id)) sandboxSheets.set(id, 'https://docs.google.com/spreadsheets/d/' + 'sandbox' + String(id).padEnd(30, '0') + '/edit');
+    transmit('job_cost_sheet', { action: body.action, ...body });
+    return { ok: true, linked: true, url: sandboxSheets.get(id), syncedAt: new Date().toISOString(), syncedBy: 'Sandbox dispatcher' };
+  }
+  if (route === '/api/settings') return { defaultAssignedUserId: '', defaultMarkupPercent: '', jobCostRates: { laborRate: 50, dumpsterRate: 850, overheadPct: 10 } };
+  // Receipts: the first read works (Gemini), the next one falls back to the backup reader.
+  if (route === '/api/receipt' && method === 'POST') {
+    if (body.action === 'send_to_make') { transmit('receipt', { flow: 'receipt_upload', opportunityId: body.jobId, opportunity_name: body.jobName, receiptId: body.receiptId, file_base64: '(base64 file)' }); return { ok: true, sentAt: new Date().toISOString() }; }
+    if (body.receiptId) return { ok: true, receiptId: body.receiptId, engine: 'cloudflare', readError: '', needsBackup: false,
+      extracted: { isReceipt: true, vendor: 'Sunbelt Rentals', date: today, subtotal: 285, tax: 0, total: 285, type: 'equipment', summary: 'Concrete saw day rental' } };
+    receiptCount++;
+    const receiptId = 'rc-' + String(receiptCount).padStart(32, '0');
+    if (receiptCount % 2 === 0) return { ok: true, receiptId, extracted: null, engine: 'gemini', readError: 'timed out after 8s', needsBackup: true, duplicate: null };
+    return { ok: true, receiptId, engine: 'gemini', readError: '', needsBackup: false, duplicate: null,
+      extracted: { isReceipt: true, vendor: 'Home Depot', date: today, subtotal: 118.75, tax: 9.69, total: 128.44, type: 'materials', summary: 'Visqueen, tape, saw blades' } };
+  }
   if (route === '/api/logistics-data') return { moves: [] };
   if (route === '/api/field-clock') return { shifts: [] };
   return {};
+}
+// Job cost sandbox: past EOD sheets with daily cost on 280 Juniper Ave, plus one added rental.
+{
+  const crewOf = n => roster.slice(0, n).map(w => ({ name: w.name, hours: 8 }));
+  const pastDays = [[-8, 4, 1, [['Mini ex day rental LGP', 325]], []], [-7, 4, 1, [], [['Plastic and tape Home Depot', 86.4]]], [-6, 3, 0, [], []], [-2, 5, 2, [], []], [-1, 5, 1, [['Breaker attachment', 250]], []]];
+  for (const [offset, crewSize, dumpsters, equipment, materials] of pastDays) {
+    const crew = crewOf(crewSize);
+    commit({ action: 'record_eod', jobId: 'moved', date: dispatch.addDays(today, offset), eodSubmittedBy: 'Sandbox dispatcher',
+      eodSummary: { jobName: '280 Juniper Ave', crew, totalCrewHours: crew.length * 8, truckLoads: dumpsters,
+        cost: { dumpsters, equipment: equipment.map(([description, amount]) => ({ description, amount })), materials: materials.map(([description, amount]) => ({ description, amount })) } } });
+  }
+  commit({ action: 'add_job_cost', jobId: 'moved', costAddedBy: 'Sandbox dispatcher', item: { id: 'jc-seed-1', date: dispatch.addDays(today, -3), type: 'equipment', description: 'Skid steer weekly rental LGP', amount: 1200 } });
 }
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input), 'https://sandbox.invalid');

@@ -51,9 +51,15 @@ export default async function handler(request) {
     if (payload.action === 'reopen' && session && !payload.reopenedBy) payload.reopenedBy = session.name;
     if (payload.action === 'send_home' && session && !payload.sentHomeBy) payload.sentHomeBy = session.name;
     if (payload.action === 'record_eod' && session) payload.eodSubmittedBy = session.name;
+    if (payload.action === 'add_job_cost') payload.costAddedBy = session ? session.name : '';
     if (payload.action === 'set_worker_asset' && session) payload.assignedBy = session.name;
     // Resolve type from GHL rather than trusting a browser's jobType flag.
     let context = {};
+    // Job cost tally: the rates set on the Admin page (defaults when none saved).
+    if (['record_eod', 'add_job_cost'].includes(payload.action)) {
+      const [row] = await sql`select value from dispatch_settings where key = 'jobCostRates'`;
+      context.jobCostRates = row?.value ?? null;
+    }
     if (['save_times', 'update_details'].includes(payload.action)) {
       const { opportunity } = await ghl(`/opportunities/${encodeURIComponent(payload.jobId || payload.opportunityId || '')}`);
       if (!opportunity?.id) throw new Error('Could not verify the project in GHL. Refresh and try again.');

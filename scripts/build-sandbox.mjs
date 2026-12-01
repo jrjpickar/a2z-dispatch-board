@@ -16,7 +16,7 @@ const core = [
   'const process = { env: {} };',
   'const gateway = ' + await inject(['lib/ghl.mjs']),
   'const sms = ' + await inject(['lib/crew-text.mjs'], 'const { ghl } = gateway;'),
-  'const state = ' + await inject(['lib/state.mjs', 'lib/logistics-booking.mjs'], 'const { effectiveWorkerTimes, identityRank, matchWorker } = sms;'),
+  'const state = ' + await inject(['lib/job-cost.mjs', 'lib/state.mjs', 'lib/logistics-booking.mjs'], 'const { effectiveWorkerTimes, identityRank, matchWorker } = sms;'),
   'const activity = ' + await inject(['lib/activity.mjs']),
   'const dispatch = ' + await inject(['lib/daily-dispatch.mjs'], [
     'const { pacificToUtc, toE164, identityRank, matchWorker, effectiveWorkerTimes, ensureTable: ensureTextTables, fillScheduleState } = sms;',

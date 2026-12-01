@@ -97,7 +97,7 @@ import { logActivity, recentActivity, logSend, sendHistory } from '../lib/activi
 test('senior settings save defaults and a hashed admin PIN', async () => {
   const changed = await saveSettings(sql, { defaultAssignedUserId: 'uSamDispatch02', defaultMarkupPercent: '20', adminPin: '4321' }, 'Jesse Pickar');
   assert.deepEqual(changed, ['default Assigned User', 'default markup %', 'admin PIN changed']);
-  assert.deepEqual(await publicSettings(sql), { defaultAssignedUserId: 'uSamDispatch02', defaultMarkupPercent: 20 });
+  assert.deepEqual(await publicSettings(sql), { defaultAssignedUserId: 'uSamDispatch02', defaultMarkupPercent: 20, jobCostRates: { laborRate: 50, dumpsterRate: 850, overheadPct: 10 } });
   const [row] = await sql`select value from dispatch_settings where key = 'adminPin'`;
   assert.ok(!JSON.stringify(row.value).includes('4321'), 'PIN is never stored in plain text');
   assert.equal(await storedPinMatches(sql, '4321'), true);
@@ -107,6 +107,10 @@ test('senior settings save defaults and a hashed admin PIN', async () => {
   assert.equal(await storedPinMatches(sql, '4321'), false);
   assert.equal((await publicSettings(sql)).defaultMarkupPercent, '');
   await assert.rejects(saveSettings(sql, { defaultMarkupPercent: 'abc' }, 'x'), /Markup/);
+  await saveSettings(sql, { jobCostRates: { laborRate: '55', dumpsterRate: '900', overheadPct: '12' } }, 'Jesse Pickar');
+  assert.deepEqual((await publicSettings(sql)).jobCostRates, { laborRate: 55, dumpsterRate: 900, overheadPct: 12 });
+  await assert.rejects(saveSettings(sql, { jobCostRates: { laborRate: 'x', dumpsterRate: 900, overheadPct: 10 } }, 'x'), /Labor rate/);
+  await saveSettings(sql, { jobCostRates: { laborRate: 50, dumpsterRate: 850, overheadPct: 10 } }, 'Jesse Pickar');
 });
 test('activity log and send history record who did what', async () => {
   await logActivity(sql, { uid: jesse.id, name: 'Jesse Pickar' }, 'Enrolled admin', 'Sam Dispatcher', { userId: sam.id });

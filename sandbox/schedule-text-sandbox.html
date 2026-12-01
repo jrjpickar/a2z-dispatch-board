@@ -1435,6 +1435,48 @@
   body.dark-mode .eod-table input, body.dark-mode .eod-summary input { background: #2a2618 !important; }
   body.dark-mode .eod-summary { border-color: #f1f3f4; }
   body.dark-mode .eod-table td { border-color: #33373b; }
+  /* ---------- Job cost tally (EOD daily cost + Job cost window) ---------- */
+  .eod-cost-table { min-width: 0; }
+  .eod-cost-table col.c-amt { width: 120px; } .eod-cost-table col.c-x { width: 34px; }
+  .eod-cost-table td.eod-cost-val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .eod-cost-table input.eod-cost-amt, .eod-cost-table input#eodDumpsters { text-align: right; }
+  .eod-cost-table input#eodDumpsters { width: 80px; }
+  .eod-cost-table tr.eod-cost-group td { font-weight: 700; padding-top: 10px; }
+  .eod-cost-table .eod-cost-add, .eod-cost-table .eod-cost-del, .jc-del { border: 1px solid var(--border); background: transparent; color: var(--ink-soft); border-radius: var(--radius); padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+  .eod-cost-table tr.eod-cost-total td { font-weight: 800; border-bottom: none; padding-top: 8px; }
+  .job-cost-link { display: block; margin-top: 6px; padding: 0; border: none; background: none; color: var(--orange-dark); font: inherit; font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; text-align: left; }
+  .sheet.jc-sheet { width: 900px; }
+  .jc-rate-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .jc-rate-grid label { font-size: 12px; color: var(--ink-soft); display: grid; gap: 4px; }
+  @media (max-width: 600px) { .jc-rate-grid { grid-template-columns: 1fr; } }
+  .opp-cost { display: block; margin-top: 3px; font-size: 11px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+  .opp-cost.over { color: var(--danger); }
+  .jc-gsheet { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 14px; display: grid; gap: 8px; }
+  .jc-gsheet [hidden] { display: none !important; }
+  .jc-gsheet-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .jc-gsheet-row input { flex: 1 1 260px; padding: 6px 7px; border: 1px solid var(--border); border-radius: var(--radius); font: inherit; font-size: 13px; }
+  .receipt-up { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+  .receipt-up input[type=file] { display: none; }
+  .receipt-btn { border: 1px solid var(--orange); color: var(--orange-dark); background: var(--orange-tint-soft); border-radius: var(--radius); padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .receipt-btn:disabled { opacity: .6; cursor: wait; }
+  .receipt-status { font-size: 12px; color: var(--ink-soft); }
+  .receipt-status.warn { color: var(--danger); font-weight: 600; }
+  .receipt-link { font-size: 11px; font-weight: 700; color: var(--orange-dark); margin-left: 6px; white-space: nowrap; }
+  body.dark-mode .receipt-btn { background: #3d2418; color: #f0a878; }
+  .jc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .jc-tile { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
+  .jc-tile span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
+  .jc-tile strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .jc-table { min-width: 720px; }
+  .jc-table td.jc-num, .jc-table th.jc-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .jc-table tr.jc-week td { font-weight: 700; background: var(--gold-tint-soft); }
+  .jc-table tr.jc-grand td { font-weight: 800; border-top: 2px solid var(--ink); }
+  .jc-detail { font-size: 11px; color: var(--ink-soft); }
+  .jc-add { display: grid; grid-template-columns: 150px 170px 1fr 120px auto; gap: 8px; align-items: end; margin-top: 8px; }
+  @media (max-width: 760px) { .jc-add { grid-template-columns: 1fr 1fr; } }
+  .jc-add input, .jc-add select { width: 100%; padding: 6px 7px; border: 1px solid var(--border); border-radius: var(--radius); font: inherit; font-size: 13px; }
+  body.dark-mode .jc-table tr.jc-week td { background: #2a2618; }
+  body.dark-mode .job-cost-link { color: #f0a878; }
   /* ---------- Project Schedule (Contract jobs) ---------- */
   .job-stage-btn.schedule { border: 1px solid #c9a000; color: #1c1d1f; background: linear-gradient(135deg, #ffd23f 0%, #f2b705 100%); font-weight: 700; }
   .job-stage-btn.schedule:hover { filter: brightness(1.07); }
@@ -2338,6 +2380,12 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
         <div class="field"><label for="setDefaultUser">Default Assigned User (Book Job)</label><select id="setDefaultUser"><option value="">Whoever is signed in</option></select></div>
         <div class="field"><label for="setPin">Admin PIN <span class="label-optional" id="pinStatus"></span></label><input type="password" id="setPin" autocomplete="new-password" maxlength="64" placeholder="Leave blank to keep"></div>
         <label class="senior-check"><input type="checkbox" id="clearPin"> Remove the admin PIN set here</label>
+        <div class="field"><label>Job cost rates <span class="label-optional">(new EOD sheets and added costs use these; past days keep the rates they were sent with)</span></label>
+          <div class="jc-rate-grid">
+            <label>Labor ($ per crew hour)<input type="number" id="setLaborRate" min="0" max="1000" step="0.01" inputmode="decimal"></label>
+            <label>Dumpster ($ each)<input type="number" id="setDumpsterRate" min="0" max="100000" step="0.01" inputmode="decimal"></label>
+            <label>Admin overhead (%)<input type="number" id="setOverheadPct" min="0" max="100" step="0.01" inputmode="decimal"></label>
+          </div></div>
         <div class="senior-save"><span class="senior-updated" id="settingsUpdated"></span><button type="button" class="btn-primary" id="saveSettings">Save settings</button></div>
       </div>
     </div>
@@ -2816,6 +2864,50 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
   </div>
 </div>
 
+<!-- Job cost window: the job's cost by day (from EOD sheets) with weekly
+     totals and the total to date, plus equipment rental and material purchases
+     added outside an EOD sheet. -->
+<div class="overlay" id="jcOverlay"></div>
+<div class="sheet jc-sheet" id="jcSheet" role="dialog" aria-modal="true" aria-labelledby="jcTitle">
+  <div class="sheet-head">
+    <h2 id="jcTitle">Job cost</h2>
+    <button id="closeJcSheet" aria-label="Close">&times;</button>
+  </div>
+  <div class="sheet-body">
+    <p class="eod-legend" id="jcJobName"></p>
+    <div class="jc-gsheet" id="jcGsheet">
+      <div class="jc-gsheet-row"><b>Google Sheet</b><span class="receipt-status" id="jcSheetStatus">Checking...</span></div>
+      <div class="jc-gsheet-row">
+        <a class="receipt-btn" id="jcSheetOpen" href="#" target="_blank" rel="noopener" hidden>Open Google Sheet</a>
+        <button type="button" class="receipt-btn" id="jcSheetCreate" hidden>Create Google Sheet</button>
+        <button type="button" class="eod-cost-add" id="jcSheetSync" hidden>Update sheet now</button>
+      </div>
+      <div class="jc-gsheet-row" id="jcSheetLinkRow" hidden><input type="url" id="jcSheetUrl" placeholder="Or paste a Google Sheet link to use for this job" autocomplete="off"><button type="button" class="eod-cost-add" id="jcSheetLink">Use this sheet</button></div>
+    </div>
+    <div class="jc-tiles" id="jcTiles"></div>
+    <div class="eod-table-wrap"><table class="eod-table jc-table">
+      <thead><tr><th>Day</th><th class="jc-num">Man days</th><th class="jc-num">Hours</th><th class="jc-num">Labor</th><th class="jc-num">Dumpsters</th><th class="jc-num">Equipment</th><th class="jc-num">Materials</th><th class="jc-num">Overhead <span data-rate="overheadPct">10%</span></th><th class="jc-num">Total</th></tr></thead>
+      <tbody id="jcRows"></tbody>
+    </table></div>
+    <div class="eod-section" style="margin-top:16px">
+      <h3>Added costs</h3>
+      <p class="eod-crew-note">Equipment rental or material purchases that did not go on an EOD sheet. <span data-rate="overheadPct">10%</span> admin overhead is added.</p>
+      <div id="jcEodReceipts"></div>
+      <div id="jcExtras"></div>
+      <div class="receipt-up"><input type="file" id="jcReceiptFile" accept="image/*,application/pdf"><button type="button" class="receipt-btn" id="jcReceiptBtn">Upload receipt</button><span class="receipt-status" id="jcReceiptStatus">The receipt is read for you and fills in the form below. Check it, then Add.</span></div>
+      <div class="jc-add">
+        <div class="field"><label for="jcDate">Date</label><input type="date" id="jcDate"></div>
+        <div class="field"><label for="jcType">Type</label><select id="jcType"><option value="equipment">Equipment rental</option><option value="materials">Material purchase</option></select></div>
+        <div class="field"><label for="jcDesc">Description</label><input type="text" id="jcDesc" maxlength="120" autocomplete="off"></div>
+        <div class="field"><label for="jcAmount">Amount ($)</label><input type="number" id="jcAmount" min="0" step="0.01" inputmode="decimal"></div>
+        <button class="btn-primary" id="jcAddBtn" type="button">Add</button>
+      </div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn-ghost" id="cancelJcSheet" style="color:var(--ink-soft); border-color:var(--border);">Close</button>
+  </div>
+</div>
 <!-- Complete EOD Sheet: the Job Costing Worksheet (Job_Costing_Worksheet_V2,
      "Job Costing" tab) filled out per job at end of day. Submitting it sends
      the sheet to the same Make webhook the old Reset Day used
@@ -2845,6 +2937,27 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
         <tbody id="eodCrewRows"></tbody>
         <tfoot><tr class="eod-subtotal-row"><td>TOTAL CREW HOURS</td><td class="eod-subtotal" id="eodCrewTotal">0</td></tr></tfoot>
       </table></div>
+    </div>
+    <div class="eod-section eod-cost" id="eodCostSection">
+      <h3>Daily job cost</h3>
+      <p class="eod-crew-note">Labor is the crew hours above at <span data-rate="laborRate">$50</span> an hour. Each dumpster used today is <span data-rate="dumpsterRate">$850</span> (drive time, fuel, insurance and dump fee). Add any equipment rental or material bought for this job today. <span data-rate="overheadPct">10%</span> admin overhead contingency is added to the day.</p>
+      <div class="eod-table-wrap"><table class="eod-table eod-cost-table">
+        <colgroup><col><col class="c-amt"><col class="c-x"></colgroup>
+        <tbody>
+          <tr><td>Man days</td><td class="eod-cost-val" id="eodCostManDays">0</td><td></td></tr>
+          <tr><td>Labor (<span id="eodCostHours">0</span> hrs at <span data-rate="laborRate">$50</span>)</td><td class="eod-cost-val" id="eodCostLabor">$0.00</td><td></td></tr>
+          <tr><td><label for="eodDumpsters">Dumpsters used today</label> <input type="number" id="eodDumpsters" min="0" max="500" step="1" inputmode="numeric"> at <span data-rate="dumpsterRate">$850</span></td><td class="eod-cost-val" id="eodCostDumpsters">$0.00</td><td></td></tr>
+        </tbody>
+        <tbody id="eodCostEquipment" data-type="equipment"></tbody>
+        <tbody id="eodCostMaterials" data-type="materials"></tbody>
+        <tbody>
+          <tr class="eod-subtotal-row"><td>SUBTOTAL</td><td class="eod-cost-val" id="eodCostSubtotal">$0.00</td><td></td></tr>
+          <tr><td>Admin overhead contingency (<span data-rate="overheadPct">10%</span>)</td><td class="eod-cost-val" id="eodCostOverhead">$0.00</td><td></td></tr>
+          <tr class="eod-cost-total"><td>DAY COST</td><td class="eod-cost-val" id="eodCostTotal">$0.00</td><td></td></tr>
+        </tbody>
+      </table></div>
+      <div class="receipt-up"><input type="file" id="eodReceiptFile" accept="image/*,application/pdf"><button type="button" class="receipt-btn" id="eodReceiptBtn">Upload receipt</button><span class="receipt-status" id="eodReceiptStatus">Snap or pick a receipt. It is read for you and added as a line. Check the amount.</span></div>
+      <p class="eod-crew-note" id="eodDumpsterNote" hidden></p>
     </div>
     <div class="eod-summary">
       <span class="eod-grand">Total job cost</span><span class="eod-sum-val eod-grand" id="eodTotalCost">$0.00</span>
@@ -3684,16 +3797,35 @@ async function saveOauthToken(sql, token) {
   await sql`insert into dispatch_settings (key, value, updated_by) values (${oauthKey(token.locationId)}, ${sql.json(token)}, 'oauth')
     on conflict (key) do update set value = excluded.value, updated_by = 'oauth', updated_at = now()`;
 }
-async function marketplaceToken(sql, loc, force = false) {
+async function readOauthToken(sql, loc) {
   const [row] = await sql`select value from dispatch_settings where key = ${oauthKey(loc)}`;
-  let token = row && (typeof row.value === 'string' ? JSON.parse(row.value) : row.value);
+  return row && (typeof row.value === 'string' ? JSON.parse(row.value) : row.value);
+}
+// GHL refresh tokens work once. Crew texts go out several at a time, so only one refresh
+// per location runs in this function at once; the others wait for it and use its token.
+const refreshing = new Map();
+async function marketplaceToken(sql, loc, force = false) {
+  let token = await readOauthToken(sql, loc);
   if (!token?.refresh_token) throw new Error('GHL Marketplace app is not connected for this location. Install (or update) the dispatch board Marketplace app so /api/oauth/callback can save its token.');
-  if (force || !token.access_token || Number(token.expiresAt) <= Date.now() + 60000) {
-    token = await oauthTokenRequest({ grant_type: 'refresh_token', refresh_token: token.refresh_token, user_type: 'Location' });
-    if (!token.locationId) token.locationId = loc;
-    await saveOauthToken(sql, token);
+  if (!force && token.access_token && Number(token.expiresAt) > Date.now() + 60000) return token.access_token;
+  if (!refreshing.has(loc)) {
+    const used = token.refresh_token;
+    refreshing.set(loc, (async () => {
+      try {
+        const next = await oauthTokenRequest({ grant_type: 'refresh_token', refresh_token: used, user_type: 'Location' });
+        if (!next.locationId) next.locationId = loc;
+        await saveOauthToken(sql, next);
+        return next;
+      } catch (error) {
+        // Another function (12 hour timer, a second board, Send now) may have refreshed first.
+        // Its new token is already saved, so use it instead of failing.
+        const saved = await readOauthToken(sql, loc);
+        if (saved?.refresh_token && saved.refresh_token !== used && saved.access_token) return saved;
+        throw error;
+      }
+    })().finally(() => refreshing.delete(loc)));
   }
-  return token.access_token;
+  return (await refreshing.get(loc)).access_token;
 }
 async function marketplaceGhl(sql, loc, path, options, retry = true) {
   const response = await fetch(`https://services.leadconnectorhq.com${path}`, {
@@ -3826,6 +3958,92 @@ return { SCHEDULE_TEXT_SIGNOFF, CREW_TEXT_DEFAULT, CREW_TEXT_FIELDS, CREW_LINE_F
 })();
 const state = (() => {
 const { effectiveWorkerTimes, identityRank, matchWorker } = sms;
+// Job cost tally (A2Z's own cost on a job, not the price to the customer).
+// Each EOD sheet carries the day's cost inputs; the server recalculates every
+// number here so the stored totals never trust the browser's math.
+//   Labor: crew hours x $50 an hour. Man days: workers with hours on the sheet.
+//   Dumpsters: $850 each (drive time, fuel, insurance and dump fee included).
+//   Equipment rental and material purchases: dollar lines.
+//   Admin overhead contingency: 10% on top of the day's subtotal.
+// These are the defaults. A senior admin can change them on the Admin page
+// (dispatch_settings key jobCostRates); each sheet keeps the rates it was sent with.
+const JOB_COST_RATES = Object.freeze({ laborRate: 50, dumpsterRate: 850, overheadPct: 10 });
+// Saved rates -> clean rates (anything missing or bad falls back to the default).
+function normalizeRates(value) {
+  const v = value && typeof value === 'object' ? value : {};
+  const pick = (k, max) => { const n = Number(v[k]); return v[k] !== '' && v[k] != null && Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 100) / 100 : JOB_COST_RATES[k]; };
+  return { laborRate: pick('laborRate', 1000), dumpsterRate: pick('dumpsterRate', 100000), overheadPct: pick('overheadPct', 100) };
+}
+// For the Admin page save: throws a plain message on a bad value instead of falling back.
+function validateRates(input) {
+  const out = {};
+  for (const [k, label, max] of [['laborRate', 'Labor rate', 1000], ['dumpsterRate', 'Dumpster rate', 100000], ['overheadPct', 'Admin overhead %', 100]]) {
+    const n = Number(input?.[k]);
+    if (input?.[k] === '' || input?.[k] == null || !Number.isFinite(n) || n < 0 || n > max) throw new Error(`${label} must be a number from 0 to ${max}.`);
+    out[k] = Math.round(n * 100) / 100;
+  }
+  return out;
+}
+const JOB_COST_MAX_LINES = 10;
+const money = n => Math.round(n * 100) / 100;
+const amount = (v, max = 1e7) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(max, money(n)) : 0; };
+const text = v => String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 120);
+const receiptId = v => /^rc-[a-f0-9]{32}$/.test(String(v || '')) ? String(v) : '';
+const cleanLines = lines => (Array.isArray(lines) ? lines : [])
+  .map(l => { const line = { description: text(l?.description), amount: amount(l?.amount) }; const r = receiptId(l?.receiptId); if (r) line.receiptId = r; return line; })
+  .filter(l => l.amount > 0 || l.description).slice(0, JOB_COST_MAX_LINES);
+
+// One EOD sheet's cost. crew: [{ hours }] as saved on the sheet summary.
+function sheetCost(input, crew, rates = JOB_COST_RATES) {
+  const workers = (Array.isArray(crew) ? crew : []).filter(w => Number(w?.hours) > 0);
+  const hours = money(workers.reduce((sum, w) => sum + Number(w.hours), 0));
+  const dumpsters = Math.round(amount(input?.dumpsters, 500));
+  const equipment = cleanLines(input?.equipment), materials = cleanLines(input?.materials);
+  const labor = money(hours * rates.laborRate), dumpsterCost = money(dumpsters * rates.dumpsterRate);
+  const equipmentTotal = money(equipment.reduce((s, l) => s + l.amount, 0)), materialsTotal = money(materials.reduce((s, l) => s + l.amount, 0));
+  const subtotal = money(labor + dumpsterCost + equipmentTotal + materialsTotal);
+  const overhead = money(subtotal * rates.overheadPct / 100);
+  return { manDays: workers.length, hours, laborRate: rates.laborRate, labor, dumpsters, dumpsterRate: rates.dumpsterRate, dumpsterCost,
+    equipment, equipmentTotal, materials, materialsTotal, subtotal, overheadPct: rates.overheadPct, overhead, total: money(subtotal + overhead) };
+}
+
+const SUM_KEYS = ['manDays', 'hours', 'labor', 'dumpsters', 'dumpsterCost', 'equipmentTotal', 'materialsTotal', 'subtotal', 'overhead', 'total'];
+// A day's totals: every EOD sheet sent for that date added together. Also keeps
+// each worker's hours and the cost lines, for the Google job cost sheet.
+function dayCost(sheets) {
+  const out = Object.fromEntries(SUM_KEYS.map(k => [k, 0]));
+  const crew = new Map(), equipment = [], materials = [];
+  let count = 0, laborRate = null, dumpsterRate = null, overheadPct = null;
+  for (const s of Array.isArray(sheets) ? sheets : []) {
+    if (!s?.cost) continue;
+    count++;
+    for (const k of SUM_KEYS) out[k] = money(out[k] + (Number(s.cost[k]) || 0));
+    for (const w of Array.isArray(s.crew) ? s.crew : []) {
+      const h = Number(w?.hours) || 0, name = text(w?.name);
+      if (!name || !(h > 0)) continue;
+      const key = name.toLowerCase();
+      crew.set(key, { name: crew.get(key)?.name || name, hours: money((crew.get(key)?.hours || 0) + h) });
+    }
+    equipment.push(...(s.cost.equipment || [])); materials.push(...(s.cost.materials || []));
+    laborRate = s.cost.laborRate ?? laborRate; dumpsterRate = s.cost.dumpsterRate ?? dumpsterRate; overheadPct = s.cost.overheadPct ?? overheadPct;
+  }
+  return count ? { ...out, sheets: count, laborRate, dumpsterRate, overheadPct, crew: [...crew.values()], equipment, materials } : null;
+}
+
+// Extra costs added from the Job cost window (a rental or a receipt that came
+// in on a day without an EOD sheet). Overhead is added the same way.
+function extraCost(input, by, rates = JOB_COST_RATES) {
+  const type = input?.type === 'materials' ? 'materials' : input?.type === 'equipment' ? 'equipment' : '';
+  if (!type) throw new Error('Pick equipment rental or material purchase');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(input?.date || '')) || Number.isNaN(Date.parse(input.date + 'T12:00:00Z'))) throw new Error('Valid date required');
+  const value = amount(input?.amount);
+  if (!(value > 0)) throw new Error('Enter an amount over $0');
+  const overhead = money(value * rates.overheadPct / 100);
+  return { id: String(input.id || '').slice(0, 60) || `jc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    date: input.date, type, description: text(input.description), amount: value, overheadPct: rates.overheadPct, overhead, total: money(value + overhead),
+    ...(receiptId(input.receiptId) ? { receiptId: receiptId(input.receiptId) } : {}), addedBy: text(by), addedAt: new Date().toISOString() };
+}
+
 // Pure mutation rules. Client snapshots never replace unrelated server fields.
 class StateError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -3937,20 +4155,24 @@ function checkVersion(current, input) {
 const CLOSED_JOB_MESSAGE = 'This job is closed: it was marked Completed or Cancelled on the board. Click Reopen job on its row, then try again.';
 const eodNumber = (v, max) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n * 100) / 100) : 0; };
 const eodTime = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : '';
-function eodSummary(s, by) {
-  return {
+function eodSummary(s, by, rates) {
+  const summary = {
     submittedAt: new Date().toISOString(), submittedBy: String(by || '').slice(0, 120),
     jobName: String(s.jobName || '').slice(0, 200),
     reportTime: eodTime(s.reportTime), reportEndTime: eodTime(s.reportEndTime),
     crew: (Array.isArray(s.crew) ? s.crew : []).slice(0, 60).map(w => ({ name: String(w?.name || '').slice(0, 120), hours: eodNumber(w?.hours, 24), sentHome: w?.sentHome === true })).filter(w => w.name),
     totalCrewHours: eodNumber(s.totalCrewHours, 2000), truckLoads: Math.round(eodNumber(s.truckLoads, 1000)), totalJobCost: eodNumber(s.totalJobCost, 1e8)
   };
+  // Job cost tally: recalculated here from the sheet's crew hours, dumpsters,
+  // equipment rental and material lines (see lib/job-cost.mjs).
+  if (s.cost && typeof s.cost === 'object') summary.cost = sheetCost(s.cost, summary.crew, normalizeRates(rates));
+  return summary;
 }
 function mutateJob(current, input, context = {}) {
   const action = input.action || 'patch';
   const data = { ...(current?.data || {}) };
   let active = current?.active ?? true;
-  if (!active && !['complete', 'cancel', 'reopen'].includes(action)) throw new StateError(CLOSED_JOB_MESSAGE, 409);
+  if (!active && !['complete', 'cancel', 'reopen', 'add_job_cost', 'remove_job_cost'].includes(action)) throw new StateError(CLOSED_JOB_MESSAGE, 409);
   switch (action) {
     case 'create':
     case 'import':
@@ -4039,11 +4261,27 @@ function mutateJob(current, input, context = {}) {
       // kept by date because the reset right after clears the crew and times.
       if (input.eodSummary && typeof input.eodSummary === 'object') {
         const log = { ...(data.eodLog || {}) };
-        log[input.date] = [...(Array.isArray(log[input.date]) ? log[input.date] : []), eodSummary(input.eodSummary, input.eodSubmittedBy)].slice(-10);
+        log[input.date] = [...(Array.isArray(log[input.date]) ? log[input.date] : []), eodSummary(input.eodSummary, input.eodSubmittedBy, context.jobCostRates)].slice(-10);
         data.eodLog = Object.fromEntries(Object.entries(log).sort(([a], [b]) => a.localeCompare(b)).slice(-60));
+        // Job cost by day, kept for the whole job (eodLog only keeps 60 dates).
+        const day = dayCost(log[input.date]);
+        if (day) data.jobCostDays = Object.fromEntries(Object.entries({ ...(data.jobCostDays || {}), [input.date]: day }).sort(([a], [b]) => a.localeCompare(b)));
       }
       break;
     }
+    // Job cost window: equipment rental or material purchase added outside an EOD sheet.
+    case 'add_job_cost': {
+      let item;
+      try { item = extraCost(input.item, input.costAddedBy, normalizeRates(context.jobCostRates)); } catch (error) { throw new StateError(error.message); }
+      const extras = Array.isArray(data.jobCostExtras) ? data.jobCostExtras : [];
+      if (extras.length >= 300) throw new StateError('This job has too many added costs. Remove some first.');
+      if (extras.some(e => e.id === item.id)) break; // same add sent twice
+      data.jobCostExtras = [...extras, item].sort((a, b) => a.date.localeCompare(b.date));
+      break;
+    }
+    case 'remove_job_cost':
+      data.jobCostExtras = (Array.isArray(data.jobCostExtras) ? data.jobCostExtras : []).filter(e => e.id !== String(input.costId || ''));
+      break;
     case 'reset_dispatch': Object.assign(data, emptyTimes(), { crew: [] }); break;
     case 'complete': case 'cancel':
       if (action === 'complete' && input.requiredEodDate && !(data.eodSubmittedDates || []).includes(input.requiredEodDate)) throw new StateError('Complete today’s EOD sheet before marking this job completed.', 409);
@@ -4249,7 +4487,7 @@ function validateLogisticsBooking(input) {
   return patch;
 }
 
-return { StateError, TIMES, STOP_TYPES, normalizeStops, normalizePayload, normalizeCrew, checkVersion, CLOSED_JOB_MESSAGE, mutateJob, mutateMove, LOGISTICS_BOOKING_FIELDS, validateLogisticsBooking };
+return { JOB_COST_RATES, normalizeRates, validateRates, JOB_COST_MAX_LINES, sheetCost, dayCost, extraCost, StateError, TIMES, STOP_TYPES, normalizeStops, normalizePayload, normalizeCrew, checkVersion, CLOSED_JOB_MESSAGE, mutateJob, mutateMove, LOGISTICS_BOOKING_FIELDS, validateLogisticsBooking };
 })();
 const activity = (() => {
 
@@ -5331,6 +5569,8 @@ function queue(kind, payload) {
   return { ok: true };
 }
 let seq = 0;
+let receiptCount = 0;
+const sandboxSheets = new Map();
 const ghlTimes = addJob('ghl', '123 Main St', today, '12:00', '16:00', { ghl: true });
 addJob('moved', '280 Juniper Ave', today, '09:00', '17:00');
 const movedTimes = makeTimes(tomorrow, '09:00', '17:00');
@@ -5454,9 +5694,42 @@ function api(url, method, body) {
         at: r.sent ? new Date(r.sent.at).toISOString() : r.due == null ? '' : new Date(r.due).toISOString()
       })) })) };
   }
+  // Job cost Google Sheet: no Google here, so create/sync just answer like the real thing.
+  if (route === '/api/job-cost-sheet') {
+    const id = url.searchParams.get('jobId') || body.jobId;
+    if (method === 'GET') return sandboxSheets.has(id) ? { ok: true, linked: true, url: sandboxSheets.get(id), syncedAt: new Date().toISOString(), syncedBy: 'Sandbox dispatcher' } : { ok: true, linked: false, makeReady: true };
+    if (body.action === 'sync' && !sandboxSheets.has(id)) return { ok: true, linked: false };
+    if (!sandboxSheets.has(id)) sandboxSheets.set(id, 'https://docs.google.com/spreadsheets/d/' + 'sandbox' + String(id).padEnd(30, '0') + '/edit');
+    transmit('job_cost_sheet', { action: body.action, ...body });
+    return { ok: true, linked: true, url: sandboxSheets.get(id), syncedAt: new Date().toISOString(), syncedBy: 'Sandbox dispatcher' };
+  }
+  if (route === '/api/settings') return { defaultAssignedUserId: '', defaultMarkupPercent: '', jobCostRates: { laborRate: 50, dumpsterRate: 850, overheadPct: 10 } };
+  // Receipts: the first read works (Gemini), the next one falls back to the backup reader.
+  if (route === '/api/receipt' && method === 'POST') {
+    if (body.action === 'send_to_make') { transmit('receipt', { flow: 'receipt_upload', opportunityId: body.jobId, opportunity_name: body.jobName, receiptId: body.receiptId, file_base64: '(base64 file)' }); return { ok: true, sentAt: new Date().toISOString() }; }
+    if (body.receiptId) return { ok: true, receiptId: body.receiptId, engine: 'cloudflare', readError: '', needsBackup: false,
+      extracted: { isReceipt: true, vendor: 'Sunbelt Rentals', date: today, subtotal: 285, tax: 0, total: 285, type: 'equipment', summary: 'Concrete saw day rental' } };
+    receiptCount++;
+    const receiptId = 'rc-' + String(receiptCount).padStart(32, '0');
+    if (receiptCount % 2 === 0) return { ok: true, receiptId, extracted: null, engine: 'gemini', readError: 'timed out after 8s', needsBackup: true, duplicate: null };
+    return { ok: true, receiptId, engine: 'gemini', readError: '', needsBackup: false, duplicate: null,
+      extracted: { isReceipt: true, vendor: 'Home Depot', date: today, subtotal: 118.75, tax: 9.69, total: 128.44, type: 'materials', summary: 'Visqueen, tape, saw blades' } };
+  }
   if (route === '/api/logistics-data') return { moves: [] };
   if (route === '/api/field-clock') return { shifts: [] };
   return {};
+}
+// Job cost sandbox: past EOD sheets with daily cost on 280 Juniper Ave, plus one added rental.
+{
+  const crewOf = n => roster.slice(0, n).map(w => ({ name: w.name, hours: 8 }));
+  const pastDays = [[-8, 4, 1, [['Mini ex day rental LGP', 325]], []], [-7, 4, 1, [], [['Plastic and tape Home Depot', 86.4]]], [-6, 3, 0, [], []], [-2, 5, 2, [], []], [-1, 5, 1, [['Breaker attachment', 250]], []]];
+  for (const [offset, crewSize, dumpsters, equipment, materials] of pastDays) {
+    const crew = crewOf(crewSize);
+    commit({ action: 'record_eod', jobId: 'moved', date: dispatch.addDays(today, offset), eodSubmittedBy: 'Sandbox dispatcher',
+      eodSummary: { jobName: '280 Juniper Ave', crew, totalCrewHours: crew.length * 8, truckLoads: dumpsters,
+        cost: { dumpsters, equipment: equipment.map(([description, amount]) => ({ description, amount })), materials: materials.map(([description, amount]) => ({ description, amount })) } } });
+  }
+  commit({ action: 'add_job_cost', jobId: 'moved', costAddedBy: 'Sandbox dispatcher', item: { id: 'jc-seed-1', date: dispatch.addDays(today, -3), type: 'equipment', description: 'Skid steer weekly rental LGP', amount: 1200 } });
 }
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input), 'https://sandbox.invalid');
@@ -5737,6 +6010,202 @@ function eodDoneNote(jobId) {
   const label = dates.map(d => d.slice(5, 7) + '/' + d.slice(8, 10)).join(', ');
   return `<div class="eod-done-note" title="EOD sheets sent for this job">EOD completed on ${dates.length > 1 ? 'dates ' : ''}${label}</div>`;
 }
+/* ---------- Job cost tally ---------- */
+// Days come from jobCostDays (each EOD sheet's cost, recalculated on the server);
+// added costs (jobCostExtras) are equipment rental or material purchases entered
+// in the Job cost window. Weeks run Monday to Sunday like the job log.
+function jobCostRows(rec) {
+  const days = new Map();
+  const blank = date => ({ date, manDays: 0, hours: 0, labor: 0, dumpsters: 0, dumpsterCost: 0, equipment: 0, materials: 0, overhead: 0, total: 0, sheets: 0, extras: [] });
+  for (const [date, d] of Object.entries(rec?.jobCostDays || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !d) continue;
+    days.set(date, Object.assign(blank(date), { manDays: +d.manDays || 0, hours: +d.hours || 0, labor: +d.labor || 0, dumpsters: +d.dumpsters || 0, dumpsterCost: +d.dumpsterCost || 0,
+      equipment: +d.equipmentTotal || 0, materials: +d.materialsTotal || 0, overhead: +d.overhead || 0, total: +d.total || 0, sheets: +d.sheets || 0 }));
+  }
+  for (const x of Array.isArray(rec?.jobCostExtras) ? rec.jobCostExtras : []) {
+    if (!x || !days.has(x.date) && !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) continue;
+    const day = days.get(x.date) || blank(x.date); days.set(x.date, day);
+    day[x.type === 'materials' ? 'materials' : 'equipment'] = jcRound(day[x.type === 'materials' ? 'materials' : 'equipment'] + (+x.amount || 0));
+    day.overhead = jcRound(day.overhead + (+x.overhead || 0)); day.total = jcRound(day.total + (+x.total || 0)); day.extras.push(x);
+  }
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+const JC_SUM = ['manDays', 'hours', 'labor', 'dumpsters', 'dumpsterCost', 'equipment', 'materials', 'overhead', 'total'];
+function jcSum(rows) { const out = Object.fromEntries(JC_SUM.map(k => [k, 0])); for (const r of rows) for (const k of JC_SUM) out[k] = jcRound(out[k] + r[k]); return out; }
+function jcWeekStart(date) { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }
+// Under the job value on each row: the job's cost to date and its share of the value.
+function jobCostValueNote(job) {
+  const total = jcSum(jobCostRows(dashboardData.sharedStateByJobId?.get(job.id))).total;
+  if (!total) return '';
+  const value = getOpportunityValue(job), pct = value > 0 ? Math.round(total / value * 100) : null;
+  return `<span class="opp-cost${pct !== null && pct >= 100 ? ' over' : ''}" title="Job cost to date${pct !== null ? ' (' + pct + '% of the job value)' : ''}">Cost ${formatCurrency(total)}${pct !== null ? ' · ' + pct + '%' : ''}</span>`;
+}
+function jobCostLink(jobId) {
+  const rec = dashboardData.sharedStateByJobId?.get(jobId);
+  const total = jcSum(jobCostRows(rec)).total;
+  return `<button type="button" class="job-cost-link" data-job-id="${escapeAttr(jobId)}" title="Job cost by day and week, plus added equipment rental and material purchases">Job cost: ${total ? formatCurrency(total) + ' to date' : 'none yet'}</button>`;
+}
+function jcRound(n) { return Math.round(n * 100) / 100; }
+// Job cost rates come from the Admin page (Settings) through /api/settings.
+function applyJobCostRates(rates) {
+  if (!rates || typeof rates !== 'object') return;
+  for (const k of ['laborRate', 'dumpsterRate', 'overheadPct']) if (Number.isFinite(Number(rates[k]))) JOB_COST_RATES[k] = Number(rates[k]);
+  document.querySelectorAll('[data-rate]').forEach(el => { el.textContent = jcRateText(el.dataset.rate); });
+  if (typeof render === 'function' && dashboardData.jobs?.length) render();
+}
+function jcRateText(k) { const v = JOB_COST_RATES[k]; return k === 'overheadPct' ? `${v}%` : '$' + (Number.isInteger(v) ? v : v.toFixed(2)); }
+let jcJobId = '';
+const jcOverlay = document.getElementById('jcOverlay'), jcSheet = document.getElementById('jcSheet');
+function jcDay(ymd) { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'numeric', day: 'numeric' }); }
+function renderJobCost() {
+  const rec = dashboardData.sharedStateByJobId?.get(jcJobId);
+  const job = (dashboardData.jobs || []).find(j => j.id === jcJobId);
+  const rows = jobCostRows(rec), all = jcSum(rows), today = localIsoDate();
+  const thisWeek = jcSum(rows.filter(r => jcWeekStart(r.date) === jcWeekStart(today)));
+  const todayRow = rows.find(r => r.date === today);
+  const value = job ? getOpportunityValue(job) : Number(rec?.monetaryValue);
+  document.getElementById('jcJobName').textContent = [job ? getClientCompany(job) : rec?.closedClientName || rec?.clientName, job?.name || rec?.closedJobName || rec?.jobAddress].filter(Boolean).join(' | ')
+    + `. Labor $${JOB_COST_RATES.laborRate} an hour, dumpsters $${JOB_COST_RATES.dumpsterRate} each, ${JOB_COST_RATES.overheadPct}% admin overhead contingency.`;
+  const tile = (label, v) => `<div class="jc-tile"><span>${label}</span><strong>${v}</strong></div>`;
+  document.getElementById('jcTiles').innerHTML = tile('Today', formatCurrency(todayRow ? todayRow.total : 0)) + tile('This week', formatCurrency(thisWeek.total))
+    + tile('Total to date', formatCurrency(all.total)) + tile('Man days to date', String(all.manDays))
+    + (value > 0 ? tile('Cost vs job value', `${Math.round(all.total / value * 100)}% of ${formatCurrency(value)}`) : '');
+  const cells = r => `<td class="jc-num">${r.manDays}</td><td class="jc-num">${eodHours(r.hours)}</td><td class="jc-num">${formatCurrency(r.labor)}</td>`
+    + `<td class="jc-num">${r.dumpsters ? r.dumpsters + ' = ' : ''}${formatCurrency(r.dumpsterCost)}</td><td class="jc-num">${formatCurrency(r.equipment)}</td><td class="jc-num">${formatCurrency(r.materials)}</td>`
+    + `<td class="jc-num">${formatCurrency(r.overhead)}</td><td class="jc-num">${formatCurrency(r.total)}</td>`;
+  let html = '', week = '', weekRows = [];
+  const flush = () => { if (weekRows.length) html += `<tr class="jc-week"><td>Week of ${jcDay(week)}</td>${cells(jcSum(weekRows))}</tr>`; weekRows = []; };
+  for (const r of rows) {
+    const w = jcWeekStart(r.date);
+    if (w !== week) { flush(); week = w; }
+    weekRows.push(r);
+    const detail = [r.sheets > 1 ? `${r.sheets} EOD sheets` : '', r.extras.length ? `${r.extras.length} added` : ''].filter(Boolean).join(', ');
+    html += `<tr><td>${jcDay(r.date)}${detail ? `<div class="jc-detail">${detail}</div>` : ''}</td>${cells(r)}</tr>`;
+  }
+  flush();
+  html += rows.length ? `<tr class="jc-grand"><td>TOTAL TO DATE</td>${cells(all)}</tr>` : '<tr><td colspan="9" class="eod-crew-empty">No cost yet. It fills in from each EOD sheet sent for this job.</td></tr>';
+  document.getElementById('jcRows').innerHTML = html;
+  const extras = Array.isArray(rec?.jobCostExtras) ? rec.jobCostExtras : [];
+  renderJcEodReceipts(rec);
+  document.getElementById('jcExtras').innerHTML = extras.length ? `<div class="eod-table-wrap"><table class="eod-table"><tbody>${extras.map(x => `<tr>
+      <td>${jcDay(x.date)}</td><td>${x.type === 'materials' ? 'Material purchase' : 'Equipment rental'}</td><td>${escapeAttr(x.description || '')}${x.addedBy ? `<div class="jc-detail">Added by ${escapeAttr(x.addedBy)}</div>` : ''}</td>
+      <td class="jc-num">${formatCurrency(x.amount)}${x.receiptId ? receiptLink(x.receiptId) : ''}</td><td><button type="button" class="jc-del" data-cost-id="${escapeAttr(x.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '';
+}
+function renderJcEodReceipts(rec) {
+  const list = [];
+  for (const [date, sheets] of Object.entries(rec?.eodLog || {})) for (const sh of Array.isArray(sheets) ? sheets : [])
+    for (const l of [...(sh?.cost?.equipment || []), ...(sh?.cost?.materials || [])]) if (l.receiptId) list.push({ date, ...l });
+  document.getElementById('jcEodReceipts').innerHTML = list.length ? `<p class="eod-crew-note">Receipts on EOD sheets: ${list.sort((a, b) => a.date.localeCompare(b.date)).map(l => `${jcDay(l.date)} ${escapeAttr(l.description || '')} ${formatCurrency(l.amount)}${receiptLink(l.receiptId)}`).join(' | ')}</p>` : '';
+}
+let jcPendingReceipt = '';
+/* Job cost Google Sheet (netlify/functions/job-cost-sheet.mjs). The board sends what
+   it shows (GHL value, change orders) so the sheet's contract numbers match the row. */
+const JCS_URL = '/api/job-cost-sheet';
+function jobCostSheetContext(jobId) {
+  const job = (dashboardData.jobs || []).find(j => j.id === jobId), rec = dashboardData.sharedStateByJobId?.get(jobId);
+  return { jobId, jobName: (job && job.name) || rec?.closedJobName || rec?.jobAddress || '', clientName: job ? getClientCompany(job) : rec?.closedClientName || rec?.clientName || '',
+    value: job ? getOpportunityValue(job) : Number(rec?.monetaryValue) || 0, changeOrders: getLinkedChangeOrders(jobId).map(c => ({ name: c.name, value: c.value || 0 })) };
+}
+async function jobCostSheetCall(body) {
+  const res = await fetchWithTimeout(JCS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 45000);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Google Sheet HTTP ${res.status}`);
+  return data;
+}
+// Quietly keeps a linked sheet current after an EOD sheet or a cost change.
+function autoSyncJobCostSheet(jobId) {
+  jobCostSheetCall({ action: 'sync', ifLinked: true, ...jobCostSheetContext(jobId) })
+    .then(d => { if (jcJobId === jobId && d.linked) showJobCostSheet(d); })
+    .catch(err => { console.warn('Job cost sheet sync:', err.message); if (jcJobId === jobId) showJobCostSheet({ linked: true, lastError: err.message, url: document.getElementById('jcSheetOpen').href }); });
+}
+function showJobCostSheet(d) {
+  const status = document.getElementById('jcSheetStatus'), open = document.getElementById('jcSheetOpen');
+  open.hidden = !d.linked; if (d.linked) open.href = d.url;
+  document.getElementById('jcSheetSync').hidden = !d.linked;
+  document.getElementById('jcSheetCreate').hidden = !!d.linked || d.makeReady === false;
+  document.getElementById('jcSheetLinkRow').hidden = !!d.linked;
+  status.classList.toggle('warn', !!d.lastError);
+  status.textContent = d.lastError ? d.lastError
+    : d.pending ? d.message
+    : d.linked ? (d.syncedAt ? `Updated ${new Date(d.syncedAt).toLocaleString([], { timeZone: BOARD_TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${d.syncedBy ? ' by ' + d.syncedBy : ''}. It updates by itself after each EOD sheet or cost change.` : 'Linked. Not filled in yet.')
+    : d.makeReady === false ? 'No sheet yet. Paste a Google Sheet link below (the Make scenario for new sheets is not set up).' : 'No sheet yet for this job.';
+}
+async function loadJobCostSheet(jobId) {
+  showJobCostSheet({ linked: false });
+  document.getElementById('jcSheetStatus').textContent = 'Checking...';
+  try {
+    const res = await fetchWithTimeout(`${JCS_URL}?jobId=${encodeURIComponent(jobId)}`, { headers: { Accept: 'application/json' } }, 15000);
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+    if (jcJobId === jobId) showJobCostSheet(d);
+  } catch (err) { if (jcJobId === jobId) { document.getElementById('jcSheetStatus').textContent = `Couldn't check the Google Sheet: ${err.message}`; } }
+}
+async function jobCostSheetAction(btn, body, working) {
+  const jobId = jcJobId, status = document.getElementById('jcSheetStatus');
+  btn.disabled = true; status.classList.remove('warn'); status.textContent = working;
+  try { const d = await jobCostSheetCall({ ...body, ...jobCostSheetContext(jobId) }); if (jcJobId === jobId) showJobCostSheet(d); if (d.linked) showToast('Google Sheet updated.'); }
+  catch (err) { if (jcJobId === jobId) { status.textContent = err.message; status.classList.add('warn'); } }
+  finally { btn.disabled = false; }
+}
+document.getElementById('jcSheetCreate').addEventListener('click', e => jobCostSheetAction(e.currentTarget, { action: 'create' }, 'Making the Google Sheet...'));
+document.getElementById('jcSheetSync').addEventListener('click', e => jobCostSheetAction(e.currentTarget, { action: 'sync' }, 'Updating the Google Sheet...'));
+document.getElementById('jcSheetLink').addEventListener('click', e => {
+  const url = document.getElementById('jcSheetUrl').value.trim();
+  if (!/docs\.google\.com\/spreadsheets\/d\//.test(url)) { showToast('Paste the full Google Sheet link.', true); return; }
+  jobCostSheetAction(e.currentTarget, { action: 'link', sheetUrl: url }, 'Filling in that Google Sheet...');
+});
+function openJobCost(jobId) {
+  jcJobId = jobId; jcPendingReceipt = '';
+  const rs = document.getElementById('jcReceiptStatus'); rs.classList.remove('warn'); rs.textContent = 'The receipt is read for you and fills in the form below. Check it, then Add.';
+  document.getElementById('jcDate').value = localIsoDate();
+  document.getElementById('jcDesc').value = ''; document.getElementById('jcAmount').value = '';
+  document.getElementById('jcSheetUrl').value = '';
+  renderJobCost();
+  loadJobCostSheet(jobId);
+  jcOverlay.classList.add('open'); jcSheet.classList.add('open');
+}
+function closeJobCost() { jcOverlay.classList.remove('open'); jcSheet.classList.remove('open'); jcJobId = ''; }
+document.addEventListener('click', e => { const b = e.target.closest('.job-cost-link'); if (b) openJobCost(b.dataset.jobId); });
+document.getElementById('closeJcSheet').addEventListener('click', closeJobCost);
+document.getElementById('cancelJcSheet').addEventListener('click', closeJobCost);
+jcOverlay.addEventListener('click', closeJobCost);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && jcSheet.classList.contains('open')) closeJobCost(); });
+document.getElementById('jcDesc').addEventListener('input', e => scrubEodTextInput(e.target));
+document.getElementById('jcAddBtn').addEventListener('click', async e => {
+  const btn = e.currentTarget, jobId = jcJobId;
+  const item = { date: document.getElementById('jcDate').value, type: document.getElementById('jcType').value,
+    description: cleanEodText(document.getElementById('jcDesc').value).trim(), amount: jcRound(eodNum(document.getElementById('jcAmount').value)) };
+  if (!item.date) { showToast('Pick the date.', true); return; }
+  if (!item.description) { showToast('Add a short description.', true); return; }
+  if (!(item.amount > 0)) { showToast('Enter the amount.', true); return; }
+  item.id = 'jc-' + crypto.randomUUID();
+  if (jcPendingReceipt) item.receiptId = jcPendingReceipt;
+  btn.disabled = true;
+  try {
+    await commitState(CONFIG.SHARED_STATE_SYNC_URL, { action: 'add_job_cost', jobId, item });
+    document.getElementById('jcDesc').value = ''; document.getElementById('jcAmount').value = ''; jcPendingReceipt = '';
+    { const rs = document.getElementById('jcReceiptStatus'); rs.classList.remove('warn'); rs.textContent = 'The receipt is read for you and fills in the form below. Check it, then Add.'; }
+    if (jcJobId === jobId) renderJobCost();
+    render(); showToast('Cost added.'); autoSyncJobCostSheet(jobId);
+  } catch (error) { showToast(error.message, true); }
+  finally { btn.disabled = false; }
+});
+wireReceiptButton('jcReceiptBtn', 'jcReceiptFile', 'jcReceiptStatus', () => jcJobId, result => {
+  const x = result.extracted || {};
+  jcPendingReceipt = result.receiptId;
+  if (x.date) document.getElementById('jcDate').value = x.date;
+  document.getElementById('jcType').value = x.type === 'equipment' ? 'equipment' : 'materials';
+  document.getElementById('jcDesc').value = receiptDescription(x) || 'Receipt';
+  document.getElementById('jcAmount').value = x.total ? x.total : '';
+  document.getElementById('jcAmount').focus();
+});
+document.getElementById('jcExtras').addEventListener('click', async e => {
+  const btn = e.target.closest('.jc-del');
+  if (!btn || !confirm('Remove this cost from the job?')) return;
+  const jobId = jcJobId; btn.disabled = true;
+  try { await commitState(CONFIG.SHARED_STATE_SYNC_URL, { action: 'remove_job_cost', jobId, costId: btn.dataset.costId }); if (jcJobId === jobId) renderJobCost(); render(); autoSyncJobCostSheet(jobId); }
+  catch (error) { showToast(error.message, true); btn.disabled = false; }
+});
 function getSharedState(job) {
   const map = dashboardData.sharedStateByJobId;
   if (!map || !job || !job.id) return null;
@@ -6862,7 +7331,7 @@ function renderJobsTable(allJobs) {
     const jobIdCell = ghlLink
       ? `<a class="job-id" href="${ghlLink}" target="_blank" rel="noopener" title="Open in GHL">${(j.id || '').slice(-8)}</a>${changeOrderBadge}`
       : `<span class="job-id">${(j.id || '').slice(-8)}</span>${changeOrderBadge}`;
-    const valueCell = `<span class="opp-value">${formatCurrency(getOpportunityValue(j))}</span>`;
+    const valueCell = `<span class="opp-value">${formatCurrency(getOpportunityValue(j))}</span>${jobCostValueNote(j)}`;
 
     return `
       <tr data-job-row="${escapeAttr(jobId)}">
@@ -6887,6 +7356,7 @@ function renderJobsTable(allJobs) {
             <button type="button" class="job-stage-btn cancel hold-btn" data-job-id="${jobId}" title="Hold for 5 seconds to mark this job cancelled">Cancelled</button>
           </div>`}
           ${eodDoneNote(jobId)}
+          ${jobCostLink(jobId)}
         </td>
       </tr>
     `;
@@ -7954,7 +8424,7 @@ async function resetJobDay(jobId, btn, eodSheet, { unschedule = false, completin
   // EOD Done view: what this sheet was (crew hours, loads, cost, shift), saved with the job.
   const eodSummary = eodSheet ? { jobName: eodSheet.jobName || '', reportTime: getReportTime(job) || '', reportEndTime: getReportEndTime(job) || '',
     crew: (eodSheet.crewHours || []).map(w => ({ name: w.workerName, hours: Number(w.hoursWorked) || 0, sentHome: !!w.sentHome })),
-    totalCrewHours: eodSheet.totalCrewHours, truckLoads: eodSheet.truckLoads || 0, totalJobCost: eodSheet.totalJobCost } : null;
+    totalCrewHours: eodSheet.totalCrewHours, truckLoads: eodSheet.truckLoads || 0, totalJobCost: eodSheet.totalJobCost, cost: eodSheet.jobCostInput } : null;
   btn.disabled = true;
   try {
     if (eodSheet) await commitState(CONFIG.SHARED_STATE_SYNC_URL, { action: 'begin_eod', jobId, date: eodSheet.date });
@@ -7976,6 +8446,7 @@ async function resetJobDay(jobId, btn, eodSheet, { unschedule = false, completin
     if (eodSheet) {
       if (problems.length) { showToast(problems.join(' '), true); return false; }
       await commitState(CONFIG.SHARED_STATE_SYNC_URL, { action: 'record_eod', jobId, date: eodSheet.date, eodSummary });
+      if (eodSummary.cost) autoSyncJobCostSheet(jobId);
       if (!completing) await commitState(CONFIG.SHARED_STATE_SYNC_URL, { action: 'reset_dispatch', jobId });
     }
     render();
@@ -8090,6 +8561,154 @@ const EOD_RATE_REFERENCE = [
   ['Scissor Lift 40 ft Electric (LGP) - Week', 750, 'Week'],
   ['Scissor Lift 40 ft Electric (LGP) - Month', 1300, 'Month']
 ];
+/* Job cost tally. Same rates as lib/job-cost.mjs (the server recalculates and
+   stores the real numbers; these only drive the live preview on the sheet). */
+const JOB_COST_RATES = { laborRate: 50, dumpsterRate: 850, overheadPct: 10 };
+const JOB_COST_MAX_LINES = 10;
+function jobCostPreview(input, crewHours) {
+  const workers = (crewHours || []).filter(w => Number(w.hoursWorked) > 0);
+  const hours = jcRound(workers.reduce((sum, w) => sum + Number(w.hoursWorked), 0));
+  const dumpsters = Math.min(500, Math.round(Number(input.dumpsters) || 0));
+  const equipment = (input.equipment || []).filter(l => l.amount > 0 || l.description), materials = (input.materials || []).filter(l => l.amount > 0 || l.description);
+  const labor = jcRound(hours * JOB_COST_RATES.laborRate), dumpsterCost = jcRound(dumpsters * JOB_COST_RATES.dumpsterRate);
+  const equipmentTotal = jcRound(equipment.reduce((sum, l) => sum + l.amount, 0)), materialsTotal = jcRound(materials.reduce((sum, l) => sum + l.amount, 0));
+  const subtotal = jcRound(labor + dumpsterCost + equipmentTotal + materialsTotal), overhead = jcRound(subtotal * JOB_COST_RATES.overheadPct / 100);
+  return { manDays: workers.length, hours, laborRate: JOB_COST_RATES.laborRate, labor, dumpsters, dumpsterRate: JOB_COST_RATES.dumpsterRate, dumpsterCost,
+    equipment, equipmentTotal, materials, materialsTotal, subtotal, overheadPct: JOB_COST_RATES.overheadPct, overhead, total: jcRound(subtotal + overhead) };
+}
+const EOD_COST_GROUPS = [['equipment', 'eodCostEquipment', 'Equipment rental'], ['materials', 'eodCostMaterials', 'Material purchases']];
+// lines: { equipment: [[desc, amount]], materials: [...] } (draft shape). One blank line each by default.
+function renderEodCost(cost) {
+  const dumpsters = document.getElementById('eodDumpsters');
+  dumpsters.value = cost && cost.dumpsters !== undefined ? cost.dumpsters : '';
+  if (cost && cost.dumpstersEdited) dumpsters.dataset.edited = '1'; else delete dumpsters.dataset.edited;
+  document.getElementById('eodDumpsterNote').hidden = true;
+  document.querySelectorAll('[data-rate]').forEach(el => { el.textContent = jcRateText(el.dataset.rate); });
+  const rs = document.getElementById('eodReceiptStatus'); rs.classList.remove('warn'); rs.textContent = 'Snap or pick a receipt. It is read for you and added as a line. Check the amount.';
+  for (const [type, id, label] of EOD_COST_GROUPS) {
+    const saved = (cost && Array.isArray(cost[type]) && cost[type].length ? cost[type] : [['', '']]).slice(0, JOB_COST_MAX_LINES);
+    document.getElementById(id).innerHTML = `<tr class="eod-cost-group"><td>${label}</td><td class="eod-cost-val" data-group-total="${type}">$0.00</td><td></td></tr>`
+      + saved.map(([desc = '', amt = '', rid = ''], i) => eodCostLineHtml(type, label, desc, amt, i, rid)).join('')
+      + `<tr><td colspan="3"><button type="button" class="eod-cost-add" data-type="${type}">+ Add ${type === 'equipment' ? 'rental' : 'material'} line</button></td></tr>`;
+  }
+}
+function eodCostLineHtml(type, label, desc, amt, i, receiptId = '') {
+  const rid = /^rc-[a-f0-9]{32}$/.test(receiptId || '') ? receiptId : '';
+  return `<tr class="eod-cost-line" data-type="${type}"${rid ? ` data-receipt-id="${rid}"` : ''}>
+    <td><input type="text" class="eod-cost-desc" maxlength="120" autocomplete="off" placeholder="${type === 'equipment' ? 'What was rented, from who' : 'What was bought, from where'}" value="${eodEsc(desc)}" aria-label="${label} description ${i + 1}">${rid ? receiptLink(rid) : ''}</td>
+    <td><input type="number" class="eod-cost-amt" min="0" step="0.01" inputmode="decimal" placeholder="$" value="${eodEsc(amt)}" aria-label="${label} amount ${i + 1}"></td>
+    <td><button type="button" class="eod-cost-del" title="Remove this line" aria-label="Remove this line">&times;</button></td>
+  </tr>`;
+}
+function eodCostDraft() {
+  const out = { dumpsters: document.getElementById('eodDumpsters').value, dumpstersEdited: !!document.getElementById('eodDumpsters').dataset.edited };
+  for (const [type] of EOD_COST_GROUPS) out[type] = [...eodSheetEl.querySelectorAll(`.eod-cost-line[data-type="${type}"]`)].map(r => [r.querySelector('.eod-cost-desc').value, r.querySelector('.eod-cost-amt').value, r.dataset.receiptId || '']);
+  return out;
+}
+function collectEodCostInput() {
+  const draft = eodCostDraft();
+  const lines = rows => rows.map(([d, a, r]) => ({ description: cleanEodText(d).trim(), amount: jcRound(eodNum(a)), ...(r ? { receiptId: r } : {}) })).filter(l => l.amount > 0 || l.description);
+  return { dumpsters: Math.round(eodNum(draft.dumpsters)), equipment: lines(draft.equipment), materials: lines(draft.materials) };
+}
+/* Receipt upload: photos are shrunk to 1600 px JPEG in the browser (smaller
+   upload, cheaper read), PDFs go as they are (up to 3.5 MB, Make's webhook limit). /api/receipt stores
+   the file and reads it with Gemini; if Gemini fails, the board asks the
+   Cloudflare Workers AI backup. The result only fills in the form. */
+const RECEIPT_URL = '/api/receipt';
+function receiptLink(id) { return `<a class="receipt-link" href="${RECEIPT_URL}?id=${encodeURIComponent(id)}" target="_blank" rel="noopener">Receipt</a>`; }
+const blobToBase64 = blob => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => reject(new Error("Couldn't read that file.")); r.readAsDataURL(blob); });
+async function receiptPayload(file) {
+  if (file.type === 'application/pdf') {
+    if (file.size > 3.5 * 1024 * 1024) throw new Error('That PDF is over 3.5 MB. Take a photo of the receipt instead.');
+    return { mimeType: 'application/pdf', data: await blobToBase64(file) };
+  }
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch {
+    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size <= 3.5 * 1024 * 1024) return { mimeType: file.type, data: await blobToBase64(file) };
+    throw new Error("Couldn't open that photo. Use a JPG or PNG, or set the camera to Most Compatible.");
+  }
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+  if (!blob) throw new Error("Couldn't prepare that photo.");
+  return { mimeType: 'image/jpeg', data: await blobToBase64(blob) };
+}
+async function postReceipt(body) {
+  const res = await fetchWithTimeout(RECEIPT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 30000);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Receipt upload failed (HTTP ${res.status})`);
+  return data;
+}
+// Returns { receiptId, extracted | null, engine, readError, duplicate }.
+async function uploadReceipt(jobId, file, status) {
+  status('Uploading...');
+  const payload = await receiptPayload(file);
+  status('Reading the receipt...');
+  let result = await postReceipt({ jobId, ...payload });
+  if (!result.extracted && result.needsBackup) {
+    status('Gemini could not read it. Trying the backup reader...');
+    try { const backup = await postReceipt({ receiptId: result.receiptId, engine: 'cloudflare' }); result = { ...result, ...backup, duplicate: result.duplicate }; }
+    catch (error) { result.readError = error.message; }
+  }
+  // New receipts also go to Make (flow receipt_upload: Drive + Slack). Once per receipt; never blocks the form.
+  if (!result.duplicate) {
+    const job = (dashboardData.jobs || []).find(j => j.id === jobId), rec = dashboardData.sharedStateByJobId?.get(jobId);
+    postReceipt({ action: 'send_to_make', receiptId: result.receiptId, jobId, jobName: (job && job.name) || rec?.jobAddress || rec?.closedJobName || '' })
+      .catch(error => { console.warn('Receipt to Make:', error.message); showToast(`Receipt saved, but it did not reach Make: ${error.message}`, true); });
+  }
+  return result;
+}
+function receiptNote(result) {
+  const parts = [];
+  if (result.duplicate) parts.push(`Heads up: this receipt was already uploaded${result.duplicate.uploadedAt ? ' on ' + new Date(result.duplicate.uploadedAt).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }) : ''}${result.duplicate.uploadedBy ? ' by ' + result.duplicate.uploadedBy : ''}. Make sure it is not counted twice.`);
+  if (result.extracted) {
+    const x = result.extracted;
+    parts.push(`${result.engine === 'cloudflare' ? 'Read by the backup reader' : 'Read by Gemini'}: ${[x.vendor, x.date, x.total ? '$' + x.total.toFixed(2) : 'no total found'].filter(Boolean).join(', ')}.${x.isReceipt ? '' : ' This may not be a receipt.'} Check the amount.`);
+  } else parts.push('The receipt is saved but could not be read. Type the amount in.');
+  return parts.join(' ');
+}
+const receiptDescription = x => cleanEodText([x.vendor, x.summary].filter(Boolean).join(' ')).trim().slice(0, 120);
+function wireReceiptButton(btnId, fileId, statusId, jobIdFn, onResult) {
+  const btn = document.getElementById(btnId), input = document.getElementById(fileId), statusEl = document.getElementById(statusId);
+  const original = statusEl.textContent;
+  btn.addEventListener('click', () => input.click());
+  input.addEventListener('change', async () => {
+    const file = input.files && input.files[0]; input.value = '';
+    const jobId = jobIdFn();
+    if (!file || !jobId) return;
+    btn.disabled = true; statusEl.classList.remove('warn');
+    try {
+      const result = await uploadReceipt(jobId, file, text => { statusEl.textContent = text; });
+      if (jobIdFn() !== jobId) return;
+      onResult(result);
+      statusEl.textContent = receiptNote(result);
+      statusEl.classList.toggle('warn', !!result.duplicate || !result.extracted || !result.extracted.isReceipt || !result.extracted.total);
+    } catch (error) { statusEl.textContent = error.message || original; statusEl.classList.add('warn'); }
+    finally { btn.disabled = false; }
+  });
+}
+// EOD sheet: the read receipt becomes an equipment or material line (fuel and other go under materials).
+wireReceiptButton('eodReceiptBtn', 'eodReceiptFile', 'eodReceiptStatus', () => eodJobId, result => {
+  const x = result.extracted || {};
+  const type = x.type === 'equipment' ? 'equipment' : 'materials', label = type === 'equipment' ? 'Equipment rental' : 'Material purchases';
+  const rows = [...eodSheetEl.querySelectorAll(`.eod-cost-line[data-type="${type}"]`)];
+  let row = rows.find(r => !r.querySelector('.eod-cost-desc').value && !r.querySelector('.eod-cost-amt').value && !r.dataset.receiptId);
+  if (!row) {
+    if (rows.length >= JOB_COST_MAX_LINES) { showToast(`${label} is full. Add this receipt from the Job cost window.`, true); return; }
+    eodSheetEl.querySelector(`.eod-cost-add[data-type="${type}"]`).closest('tr').insertAdjacentHTML('beforebegin', eodCostLineHtml(type, label, '', '', rows.length));
+    row = eodSheetEl.querySelector(`.eod-cost-add[data-type="${type}"]`).closest('tr').previousElementSibling;
+  }
+  row.dataset.receiptId = result.receiptId;
+  row.querySelector('.eod-cost-desc').value = receiptDescription(x) || 'Receipt';
+  row.querySelector('.eod-cost-amt').value = x.total ? x.total : '';
+  if (!row.querySelector('.receipt-link')) row.querySelector('td').insertAdjacentHTML('beforeend', receiptLink(result.receiptId));
+  recalcEodSheet(); saveEodDraft();
+  (x.total ? row.querySelector('.eod-cost-amt') : row.querySelector('.eod-cost-amt')).focus();
+});
 const eodOverlay = document.getElementById('eodOverlay');
 const eodSheetEl = document.getElementById('eodSheet');
 let eodCompleting = false;
@@ -8104,6 +8723,7 @@ document.getElementById('eodRateReference').innerHTML = EOD_RATE_REFERENCE
   .map(([name, rate, unit]) => `<option value="${eodEsc(name)}">$${rate} / ${eodEsc(unit)}</option>`).join('');
 
 function renderEodSections() {
+  renderEodCost(null);
   document.getElementById('eodSections').innerHTML = EOD_SECTIONS.map(section => `
     <div class="eod-section" data-section="${section.key}">
       <h3>${section.label}</h3>
@@ -8143,6 +8763,13 @@ async function fillEodTruckLoads(job) {
   const total = mine.reduce((sum, m) => sum + Number(m.truckLoads), 0);
   eodTruckLoads = { total, moves: mine.map(m => ({ moveId: String(m.moveId || ''), loads: Number(m.truckLoads), vehicles: (Array.isArray(m.assets) ? m.assets.map(a => a.assetName || a.assetId) : [m.assetName]).filter(Boolean).join(', '), driverName: getLogisticsDriverName(m) || m.closedDriverName || '' })) };
   if (!total) return;
+  // Daily job cost: dumpsters start at the day's truck loads (only if nobody typed a count yet).
+  const dumpsterBox = document.getElementById('eodDumpsters');
+  if (!dumpsterBox.dataset.edited && dumpsterBox.value === '') {
+    dumpsterBox.value = total;
+    const dn = document.getElementById('eodDumpsterNote');
+    dn.textContent = `Dumpsters filled from today's Logistics truck loads (${total}). Change it if needed.`; dn.hidden = false; recalcEodSheet();
+  }
   const [refName, refRate] = EOD_RATE_REFERENCE.find(([name]) => name.startsWith('Full Truck Load')) || ['Full Truck Load (excludes dump fees)', 375];
   const row = [...eodSheetEl.querySelectorAll('.eod-line[data-category="Hauling"]')].find(r => !r.querySelector('.eod-desc').value && !r.querySelector('.eod-qty').value && !r.querySelector('.eod-rate').value);
   const detail = eodTruckLoads.moves.map(m => `${m.loads} on ${m.vehicles || 'a truck'}`).join(', ');
@@ -8235,6 +8862,7 @@ function collectEodSheet() {
   const totalJobCost = eodRound(sections.reduce((sum, s) => sum + s.subtotal, 0));
   const bySection = Object.fromEntries(sections.map(s => [s.key, s]));
   const crewHours = collectEodCrew();
+  const jobCostInput = collectEodCostInput(), jobCost = jobCostPreview(jobCostInput, crewHours);
   return {
     jobName: cleanEodText(document.getElementById('eodJobName').value).trim(),
     date: document.getElementById('eodDate').value,
@@ -8250,7 +8878,13 @@ function collectEodSheet() {
     ...eodSheetFields(sections),
     ...eodCrewFields(crewHours),
     truckLoads: eodTruckLoads.total,
-    truckLoadMoves: eodTruckLoads.moves
+    truckLoadMoves: eodTruckLoads.moves,
+    jobCostInput, jobCost,
+    // Flat job cost fields for Make mapping.
+    JOB_COST_MAN_DAYS: jobCost.manDays, JOB_COST_HOURS: jobCost.hours, JOB_COST_LABOR: jobCost.labor,
+    JOB_COST_DUMPSTERS: jobCost.dumpsters, JOB_COST_DUMPSTER_COST: jobCost.dumpsterCost,
+    JOB_COST_EQUIPMENT: jobCost.equipmentTotal, JOB_COST_MATERIALS: jobCost.materialsTotal,
+    JOB_COST_SUBTOTAL: jobCost.subtotal, JOB_COST_OVERHEAD: jobCost.overhead, JOB_COST_TOTAL: jobCost.total
   };
 }
 
@@ -8291,6 +8925,11 @@ function recalcEodSheet() {
   });
   document.getElementById('eodTotalCost').textContent = eodMoney(sheet.totalJobCost);
   document.getElementById('eodCrewTotal').textContent = eodHoursLabel(sheet.totalCrewHours);
+  const c = sheet.jobCost, set = (id, v) => { document.getElementById(id).textContent = v; };
+  set('eodCostManDays', String(c.manDays)); set('eodCostHours', eodHoursLabel(c.hours)); set('eodCostLabor', eodMoney(c.labor));
+  set('eodCostDumpsters', eodMoney(c.dumpsterCost)); set('eodCostSubtotal', eodMoney(c.subtotal)); set('eodCostOverhead', eodMoney(c.overhead)); set('eodCostTotal', eodMoney(c.total));
+  eodSheetEl.querySelector('[data-group-total="equipment"]').textContent = eodMoney(c.equipmentTotal);
+  eodSheetEl.querySelector('[data-group-total="materials"]').textContent = eodMoney(c.materialsTotal);
   return sheet;
 }
 
@@ -8345,7 +8984,7 @@ function fillEodDefaults(job) {
    sheet is submitted (or "Clear sheet" is pressed). */
 const EOD_DRAFT_PREFIX = 'eodDraft:';
 function readEodDraft(jobId) {
-  try { const d = JSON.parse(localStorage.getItem(EOD_DRAFT_PREFIX + jobId) || 'null'); return d && (d.lines || d.crew) ? d : null; }
+  try { const d = JSON.parse(localStorage.getItem(EOD_DRAFT_PREFIX + jobId) || 'null'); return d && (d.lines || d.crew || d.cost) ? d : null; }
   catch { return null; }
 }
 function eodFormSnapshot() {
@@ -8354,12 +8993,13 @@ function eodFormSnapshot() {
     lines[section.key] = [...eodSheetEl.querySelectorAll(`.eod-section[data-section="${section.key}"] .eod-line`)]
       .map(row => [row.querySelector('.eod-desc').value, row.querySelector('.eod-qty').value, row.querySelector('.eod-rate').value]);
   });
-  return { jobName: document.getElementById('eodJobName').value, date: document.getElementById('eodDate').value, lines, crew: eodCrewDraft() };
+  return { jobName: document.getElementById('eodJobName').value, date: document.getElementById('eodDate').value, lines, crew: eodCrewDraft(), cost: eodCostDraft() };
 }
 function saveEodDraft() {
   if (!eodJobId) return;
   const snap = eodFormSnapshot();
-  const hasEntries = Object.keys(snap.crew).length || Object.values(snap.lines).some(rows => rows.some(r => r.some(Boolean)));
+  const hasEntries = Object.keys(snap.crew).length || Object.values(snap.lines).some(rows => rows.some(r => r.some(Boolean)))
+    || snap.cost.dumpstersEdited || [...snap.cost.equipment, ...snap.cost.materials].some(r => r.some(Boolean));
   try {
     if (hasEntries) localStorage.setItem(EOD_DRAFT_PREFIX + eodJobId, JSON.stringify({ ...snap, savedAt: Date.now() }));
     else localStorage.removeItem(EOD_DRAFT_PREFIX + eodJobId);
@@ -8371,6 +9011,7 @@ function clearEodDraft(jobId) {
 function applyEodDraft(draft) {
   if (draft.jobName) document.getElementById('eodJobName').value = cleanEodText(draft.jobName);
   if (draft.date) document.getElementById('eodDate').value = draft.date;
+  if (draft.cost) renderEodCost(draft.cost);
   EOD_SECTIONS.forEach(section => {
     const saved = (draft.lines || {})[section.key] || [];
     eodSheetEl.querySelectorAll(`.eod-section[data-section="${section.key}"] .eod-line`).forEach((row, i) => {
@@ -8395,7 +9036,8 @@ function scrubEodTextInput(input) {
 }
 // Number boxes: digits and one decimal point only (no e, +, - or negatives).
 eodSheetEl.addEventListener('keydown', e => {
-  if (e.target.matches('.eod-qty, .eod-rate, .eod-hours') && ['e', 'E', '+', '-'].includes(e.key)) e.preventDefault();
+  if (e.target.matches('.eod-qty, .eod-rate, .eod-hours, .eod-cost-amt, #eodDumpsters') && ['e', 'E', '+', '-'].includes(e.key)) e.preventDefault();
+  if (e.target.matches('#eodDumpsters') && e.key === '.') e.preventDefault();
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && eodSheetEl.classList.contains('open')) closeEodSheet();
@@ -8404,8 +9046,9 @@ window.addEventListener('pagehide', saveEodDraft);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveEodDraft(); });
 
 eodSheetEl.addEventListener('input', e => {
-  if (e.target.matches('.eod-desc, #eodJobName')) scrubEodTextInput(e.target);
-  if (e.target.matches('.eod-qty, .eod-rate, .eod-hours') && e.target.value !== '' && Number(e.target.value) < 0) e.target.value = '';
+  if (e.target.matches('.eod-desc, #eodJobName, .eod-cost-desc')) scrubEodTextInput(e.target);
+  if (e.target.matches('.eod-qty, .eod-rate, .eod-hours, .eod-cost-amt, #eodDumpsters') && e.target.value !== '' && Number(e.target.value) < 0) e.target.value = '';
+  if (e.target.id === 'eodDumpsters') e.target.dataset.edited = '1';
   if (e.target.classList.contains('eod-hours')) e.target.dataset.editedAt = String(Date.now());
   if (e.target.classList.contains('eod-desc')) {
     const match = EOD_RATE_REFERENCE.find(([name]) => name === e.target.value);
@@ -8414,6 +9057,24 @@ eodSheetEl.addEventListener('input', e => {
   }
   recalcEodSheet();
   saveEodDraft();
+});
+eodSheetEl.addEventListener('click', e => {
+  const add = e.target.closest('.eod-cost-add');
+  if (add) {
+    const type = add.dataset.type, label = type === 'equipment' ? 'Equipment rental' : 'Material purchases';
+    const count = eodSheetEl.querySelectorAll(`.eod-cost-line[data-type="${type}"]`).length;
+    if (count >= JOB_COST_MAX_LINES) { showToast(`Up to ${JOB_COST_MAX_LINES} lines. Add more from the Job cost window.`, true); return; }
+    add.closest('tr').insertAdjacentHTML('beforebegin', eodCostLineHtml(type, label, '', '', count));
+    add.closest('tr').previousElementSibling.querySelector('.eod-cost-desc').focus();
+    return;
+  }
+  const del = e.target.closest('.eod-cost-del');
+  if (del) {
+    const row = del.closest('tr'), type = row.dataset.type;
+    if (eodSheetEl.querySelectorAll(`.eod-cost-line[data-type="${type}"]`).length > 1) row.remove();
+    else { row.querySelector('.eod-cost-desc').value = ''; row.querySelector('.eod-cost-amt').value = ''; delete row.dataset.receiptId; row.querySelector('.receipt-link')?.remove(); }
+    recalcEodSheet(); saveEodDraft();
+  }
 });
 document.getElementById('clearEodSheet').addEventListener('click', () => {
   const job = (dashboardData.jobs || []).find(j => (j.id || '') === eodJobId);
@@ -8430,7 +9091,9 @@ document.getElementById('submitEodSheet').addEventListener('click', async () => 
   const sheet = recalcEodSheet();
   if (!sheet.date) { showToast('Add the date for this EOD sheet.', true); return; }
   if (!(sheet.crewHours || []).length) { showToast('No workers on this job. Assign crew before sending the EOD sheet.', true); return; }
-  if (!sheet.lines.some(l => l.description || l.qty || l.rate)) { showToast('Fill in at least one line before submitting.', true); return; }
+  if (!sheet.lines.some(l => l.description || l.qty || l.rate) && !(sheet.jobCost.dumpsters || sheet.jobCost.equipment.length || sheet.jobCost.materials.length)) { showToast('Fill in at least one line before submitting.', true); return; }
+  const noAmount = [...sheet.jobCost.equipment, ...sheet.jobCost.materials].filter(l => !(l.amount > 0));
+  if (noAmount.length) { showToast(`Add the amount for: ${noAmount.map(l => l.description).join(', ')}. Or remove the line.`, true); return; }
   const badHours = sheet.crewHours.filter(w => w.hoursWorked === '' || !(w.hoursWorked >= 0 && w.hoursWorked <= 24) || Math.round(w.hoursWorked * 4) !== w.hoursWorked * 4);
   if (badHours.length) { showToast(`Hours worked for ${badHours.map(w => w.workerName).join(', ')}: enter 0 to 24, in quarter hours (like 7.5 or 7.25).`, true); return; }
   const original = submitBtn.textContent;
@@ -9127,6 +9790,14 @@ document.getElementById('crewPlus').addEventListener('click', () => {
 // the Create Job webhook doesn't echo the new record's ID back to us. Matches
 // on address (job.name) plus client name, preferring a candidate that isn't
 // already time-locked (a brand-new job usually won't be yet).
+// Same loose match as lib/create.mjs addressKey: house number + street name.
+const BOOK_DIRS = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'north', 'south', 'east', 'west']);
+function bookingAddressKey(address) {
+  const words = String(address || '').toLowerCase().split(',')[0].replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  if (!/^\d/.test(words[0])) return words.join(' ');
+  return words[0] + ' ' + (words.slice(1).find(w => !BOOK_DIRS.has(w)) || '');
+}
 document.getElementById('submitBook').addEventListener('click', async () => {
   if (jobType !== 'hourly') { showToast('Contract projects must be created in GHL or Make.', true); return; }
   const reportDateVal = document.getElementById('jobDate').value;
@@ -9215,6 +9886,40 @@ document.getElementById('submitBook').addEventListener('click', async () => {
   if (!payload.clientPhone || !/^\+1\d{10}$/.test(payload.clientPhone)) {
     showToast("Client phone must be in +15555555555 format.", true);
     return;
+  }
+
+  // Guard rails (the server checks the same and refuses without the confirm).
+  const ymdPacific = d => { const p = pacificParts(d); return `${p.y}-${String(p.mo).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; };
+  const todayYmd = ymdPacific(new Date()), farYmd = ymdPacific(new Date(Date.now() + 120 * 864e5));
+  if (payload.reportDate < todayYmd || payload.reportDate > farYmd) {
+    const why = payload.reportDate < todayYmd ? 'is in the past' : 'is more than 4 months out. Check the year';
+    if (!confirm(`Report Date ${payload.reportDate} ${why}.\n\nBook this labor job on that date anyway?`)) { document.getElementById('jobDate').focus(); return; }
+    payload.confirmedReportDate = payload.reportDate;
+  }
+  const bookKey = bookingAddressKey(payload.jobAddress);
+  const twin = bookKey && (dashboardData.jobs || []).find(j => getReportDate(j) === payload.reportDate
+    && !/complete|cancel|lost|abandon/i.test(String(j.status || '')) && bookingAddressKey(getSharedState(j)?.jobAddress || j.name) === bookKey);
+  if (twin) {
+    if (!confirm(`${getSharedState(twin)?.jobAddress || twin.name} is already booked for ${payload.reportDate}.\n\nBook a SECOND labor job there that day? Select Cancel to add crew to the existing job instead.`)) return;
+    payload.confirmedDuplicate = true;
+  }
+
+  const valueInput = document.getElementById('jobValue');
+  const value = payload.monetaryValue;
+  if (valueInput.validity.badInput || (value !== null && (!Number.isFinite(value) || value < 0))) {
+    showToast('Enter a valid, nonnegative opportunity value.', true);
+    valueInput.focus();
+    return;
+  }
+  if (value === null || value === 0 || value >= 10000) {
+    const warning = value === null
+      ? 'No opportunity value was entered.'
+      : `This labor job has an opportunity value of ${value.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.`;
+    if (!confirm(`${warning}\n\nCONTRACT WORK CAN NOT BE BOOKED AS LABOR\n\nBook this labor job with that value? Select Cancel to review the Job Value.`)) {
+      valueInput.focus();
+      return;
+    }
+    payload.confirmedOpportunityValue = value;
   }
 
   const submitBtn = document.getElementById('submitBook');
@@ -12974,6 +13679,7 @@ document.getElementById('unlockAdminBtn').addEventListener('click', async () => 
 let boardDefaults = { defaultAssignedUserId: '', defaultMarkupPercent: '' };
 async function loadBoardDefaults() {
   try { boardDefaults = { ...boardDefaults, ...(await fetchJsonStrict('/api/settings', 'Board settings')) }; } catch {}
+  applyJobCostRates(boardDefaults.jobCostRates);
   prefillAssignedUser();
 }
 function prefillAssignedUser() {
@@ -13671,6 +14377,8 @@ function renderSettings(st) {
   select.value = st.defaultAssignedUserId || '';
   document.getElementById('setPin').value = '';
   document.getElementById('clearPin').checked = false;
+  const jcr = st.jobCostRates || JOB_COST_RATES;
+  document.getElementById('setLaborRate').value = jcr.laborRate; document.getElementById('setDumpsterRate').value = jcr.dumpsterRate; document.getElementById('setOverheadPct').value = jcr.overheadPct;
   document.getElementById('pinStatus').textContent = `(${st.adminPinSet ? 'set here' : 'not set here'}${st.envPinSet ? '; Netlify PIN also works' : ''})`;
   const last = Object.values(st.updated || {}).sort((a, b) => new Date(b.at) - new Date(a.at))[0];
   document.getElementById('settingsUpdated').textContent = last ? `Last changed by ${last.by} ${seniorWhen(last.at)}` : '';
@@ -13806,14 +14514,16 @@ document.getElementById('problemList').addEventListener('click', async e => {
 });
 document.getElementById('saveSettings').addEventListener('click', async () => {
   const btn = document.getElementById('saveSettings');
-  const body = { action: 'save_settings', defaultAssignedUserId: document.getElementById('setDefaultUser').value };
+  const body = { action: 'save_settings', defaultAssignedUserId: document.getElementById('setDefaultUser').value,
+    jobCostRates: { laborRate: document.getElementById('setLaborRate').value, dumpsterRate: document.getElementById('setDumpsterRate').value, overheadPct: document.getElementById('setOverheadPct').value } };
   const pin = document.getElementById('setPin').value;
   if (document.getElementById('clearPin').checked) body.clearAdminPin = true; else if (pin) body.adminPin = pin;
   btn.disabled = true; btn.textContent = 'Saving...';
   try {
     const data = await seniorApi('', body);
     renderSettings(data.settings);
-    boardDefaults = { ...boardDefaults, defaultAssignedUserId: data.settings.defaultAssignedUserId };
+    boardDefaults = { ...boardDefaults, defaultAssignedUserId: data.settings.defaultAssignedUserId, jobCostRates: data.settings.jobCostRates };
+    applyJobCostRates(data.settings.jobCostRates);
     delete document.getElementById('assignedUser').dataset.touched; prefillAssignedUser();
     showToast('Settings saved for everyone.');
     seniorApi('activity').then(d => renderActivity(d.activity || [])).catch(() => {});

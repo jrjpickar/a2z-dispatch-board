@@ -217,5 +217,10 @@ async function createSchema(sql) {
   await sql`create table if not exists job_geocode (
     job_id text primary key, address text not null, lat double precision, lng double precision, updated_at timestamptz not null default now()
   )`;
+  // Job cost Google Sheet per job (netlify/functions/job-cost-sheet.mjs).
+  await sql`create table if not exists job_cost_sheets (
+    job_id text primary key, file_id text not null, created_by text not null default '', synced_at timestamptz, synced_by text not null default '',
+    last_error text not null default '', updated_at timestamptz not null default now()
+  )`;
   });
 }

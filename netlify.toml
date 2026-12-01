@@ -176,6 +176,16 @@
   status = 200
 
 [[redirects]]
+  from = "/api/job-cost-sheet"
+  to = "/.netlify/functions/job-cost-sheet"
+  status = 200
+
+[[redirects]]
+  from = "/api/receipt"
+  to = "/.netlify/functions/receipt"
+  status = 200
+
+[[redirects]]
   from = "/api/job-log"
   to = "/.netlify/functions/job-log"
   status = 200
