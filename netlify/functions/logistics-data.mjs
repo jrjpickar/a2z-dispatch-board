@@ -1,4 +1,5 @@
 import { searchOpportunities as searchContainerOpportunities } from '../../lib/ghl.mjs';
+import { coreEnabled, coreSql, assertPipelinesSynced, wonJobs } from '../../lib/core-store.mjs';
 import { moveRecord } from '../../lib/store.mjs';
 import { db, ensureSchema } from "./db.mjs";
 import { readDenied } from '../../lib/http.mjs';
@@ -52,8 +53,16 @@ export default async function handler(request) {
     await ensureSchema(sql);
     const locationId = process.env.GHL_LOCATION_ID || DEFAULT_LOCATION_ID;
     const pipelineId = process.env.CONTAINER_PIPELINE_ID || DEFAULT_CONTAINER_PIPELINE_ID;
+    // USE_CORE_STORAGE=true: won container jobs from core.jobs instead of the GHL search.
+    const containerJobs = coreEnabled()
+      ? async () => {
+          const core = coreSql();
+          await assertPipelinesSynced(core, [pipelineId]);
+          return wonJobs(core, { scopes: [{ pipelineId }], fieldIds: [] });
+        }
+      : () => searchContainerOpportunities(token, locationId, pipelineId);
     const [opportunities, stateRows] = await Promise.all([
-      searchContainerOpportunities(token, locationId, pipelineId),
+      containerJobs(),
       sql`select * from logistics_move_state order by updated_at desc`
     ]);
 
