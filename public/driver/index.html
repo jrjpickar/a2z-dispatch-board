@@ -66,6 +66,9 @@
     font-size: 16px; font-family: inherit; background: #fff; color: var(--ink);
   }
   .field input:focus, .field select:focus { outline: 2px solid var(--orange); outline-offset: 1px; }
+  .phone-input { position: relative; }
+  .phone-prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+  .phone-input input { padding-left: 40px; }
   .btn-primary {
     width: 100%; background: var(--orange); color: #fff; border: none; padding: 13px; border-radius: 8px;
     font-size: 15px; font-weight: 600; cursor: pointer; letter-spacing: 0.02em;
@@ -259,7 +262,10 @@
       <form id="loginForm">
         <div class="field" id="phoneField">
           <label for="loginPhone" id="loginPhoneLabel">Phone Number</label>
-          <input type="tel" id="loginPhone" inputmode="tel" placeholder="(555) 555-5555" autocomplete="tel" autofocus>
+          <div class="phone-input">
+            <span class="phone-prefix" id="loginPhonePrefix">+1</span>
+            <input type="tel" id="loginPhone" inputmode="numeric" placeholder="5551234567" autocomplete="tel-national" aria-describedby="loginPhonePrefix" autofocus>
+          </div>
         </div>
         <div class="field" id="nameField" hidden>
           <label for="loginName" id="loginNameLabel">Full Name</label>
@@ -299,14 +305,14 @@
       loginTitle: 'Sign In',
       loginDesc: 'Enter the phone number dispatch has on file for you. This shows your assigned route or job only. Drivers can check off stops; everything else is view only.',
       phoneLabel: 'Phone Number',
-      phonePlaceholder: '(555) 555-5555',
+      phonePlaceholder: '5551234567',
       nameLabel: 'Full Name',
       namePlaceholder: 'As dispatch has it',
       signInBtn: 'Sign In',
       signingIn: 'Signing In...',
       toggleToName: 'No phone on file? Sign in with your name instead',
       toggleToPhone: 'Have a phone on file? Sign in with phone instead',
-      enterPhone: 'Enter your phone number.',
+      enterPhone: 'Enter your 10-digit phone number, including the area code.',
       enterName: 'Enter your name.',
       signInFailed: 'Sign in failed.',
       sessionEnded: 'Your session ended. Sign in again.',
@@ -363,14 +369,14 @@
       loginTitle: 'Iniciar Sesión',
       loginDesc: 'Ingresa el número de teléfono que despacho tiene registrado para ti. Esto muestra solo tu ruta o trabajo asignado. Los conductores pueden marcar paradas; todo lo demás es solo para ver.',
       phoneLabel: 'Número de Teléfono',
-      phonePlaceholder: '(555) 555-5555',
+      phonePlaceholder: '5551234567',
       nameLabel: 'Nombre Completo',
       namePlaceholder: 'Como lo tiene despacho',
       signInBtn: 'Iniciar Sesión',
       signingIn: 'Iniciando Sesión...',
       toggleToName: '¿No tienes teléfono registrado? Inicia sesión con tu nombre',
       toggleToPhone: '¿Tienes teléfono registrado? Inicia sesión con tu teléfono',
-      enterPhone: 'Ingresa tu número de teléfono.',
+      enterPhone: 'Ingresa tu número de teléfono de 10 dígitos, incluido el código de área.',
       enterName: 'Ingresa tu nombre.',
       signInFailed: 'No se pudo iniciar sesión.',
       sessionEnded: 'Tu sesión terminó. Inicia sesión de nuevo.',
@@ -1099,18 +1105,36 @@
     toggleLoginMode.textContent = usingNameMode ? t('toggleToPhone') : t('toggleToName');
   });
 
+  const loginPhone = $('loginPhone');
+  function nationalPhone(value) {
+    const compact = value.replace(/[\s().-]/g, '');
+    if (/^\+?1\d{10}$/.test(compact)) return compact.slice(-10);
+    return compact;
+  }
+
+  loginPhone.addEventListener('beforeinput', event => {
+    if (event.inputType === 'insertText' && (/\D/.test(event.data || '') ||
+      loginPhone.value.length - (loginPhone.selectionEnd - loginPhone.selectionStart) + (event.data || '').length > 10)) {
+      event.preventDefault();
+    }
+  });
+  loginPhone.addEventListener('input', () => {
+    const digits = nationalPhone(loginPhone.value);
+    if (/^\d{0,10}$/.test(digits) && digits !== loginPhone.value) loginPhone.value = digits;
+  });
+
   loginForm.addEventListener('submit', async event => {
     event.preventDefault();
     loginError.classList.remove('show');
-    const phone = $('loginPhone').value.trim();
+    const phone = nationalPhone(loginPhone.value);
     const name = $('loginName').value.trim();
-    if (usingNameMode ? !name : !phone) {
+    if (usingNameMode ? !name : !/^\d{10}$/.test(phone)) {
       loginError.textContent = usingNameMode ? t('enterName') : t('enterPhone');
       loginError.classList.add('show'); return;
     }
     loginSubmit.disabled = true; loginSubmit.textContent = t('signingIn');
     try {
-      const result = await api('/api/driver-auth', { method: 'POST', body: JSON.stringify({ phone: usingNameMode ? '' : phone, name: usingNameMode ? name : '' }) });
+      const result = await api('/api/driver-auth', { method: 'POST', body: JSON.stringify({ phone: usingNameMode ? '' : '+1' + phone, name: usingNameMode ? name : '' }) });
       setSession(result.token, result.name);
       goToHome();
     } catch (error) {

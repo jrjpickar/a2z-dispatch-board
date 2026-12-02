@@ -16,6 +16,9 @@ export default async function handler(request) {
     const name = String(body.name || '').trim();
     const phone = String(body.phone || '').trim();
     if (!name && !phone) throw new StateError('Enter your phone number to sign in.');
+    if (phone && !/^\+1\d{10}$/.test(phone)) {
+      throw new StateError('Enter a 10-digit phone number with the +1 country code.');
+    }
     const sql = db(); await ensureSchema(sql);
     const driverKey = driverKeyFor({ name, phone });
     const [row] = await sql`select * from dispatch_driver_codes where driver_key = ${driverKey}`;
