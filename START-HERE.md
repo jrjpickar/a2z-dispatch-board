@@ -7,6 +7,16 @@
 5. Deploy normally. Build: `npm run build`. Publish: `public`. Functions: `netlify/functions`. Node: 22 or newer.
 6. Reload all open dashboard tabs after deployment. Old tabs cannot overwrite new state.
 
+## Core storage (optional, off by default)
+
+The board can read won jobs from the shared A2Z core database (Supabase, filled by the `sync-ghl` job) instead of searching GHL on each load. Rules: `a2z-storage/docs/APP_CONTRACT.md`.
+
+- `USE_CORE_STORAGE`: `true` turns it on. Any other value, or unset, keeps the GHL reads exactly as before.
+- `CORE_DB_URL`: Postgres URL for the `app_dispatch` role through the Supabase transaction pooler (port 6543), for example `postgres://app_dispatch.<project-ref>:<password>@<pooler-host>:6543/postgres`. Server-side only; never put it in the page or in git.
+- With the flag on, the Labor / Demo / Change Order board (`/api/dashboard-data`) and the Container list (`/api/logistics-data`) read `core.jobs` + `core.contacts`. If core is unreachable or a configured pipeline was never synced, the board shows its load error (no silent fallback to GHL).
+- Writes to GHL do not change. After a successful schedule PUT (Save times, Reset dispatch, sync retry) or a change order pipeline move, the opportunity GHL returns is also written to `core.jobs`. A core error never fails the save; it is logged and put in `core.sync_dead_letters`.
+- Netlify Database (board state) is not affected. Make webhooks are not affected.
+
 ## Sign-in and admins (new in 1.8)
 
 Automatic sign-in works exactly like the Triple Line dialer: the board runs as a **Custom Page** of your private GHL Marketplace app, asks GHL for the logged-in user (`REQUEST_USER_DATA`), and the server checks GHL's encrypted answer with the app's Shared Secret. No login screen inside GHL.
