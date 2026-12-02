@@ -1864,6 +1864,11 @@
   /* A resized panel squeezes its scroll list first. Never let a list shrink to nothing
      (that hid every worker under "On the board"); the panel scrolls instead. */
   .dash-grid > .panel.fixed-h > .admin-list-scroll { flex: 1 0 auto; min-height: 200px; max-height: 420px; }
+  /* Field App Access: the Enable/Revoke table must never be squeezed out by Sign in activity. */
+  .dash-grid > #fieldAppAccessPanel.fixed-h { overflow: auto; }
+  .dash-grid > #fieldAppAccessPanel.fixed-h > .jobs-table-wrap { flex: 1 0 auto; min-height: 220px; }
+  .dash-grid > #fieldAppAccessPanel.fixed-h > .field-signins { flex: 0 0 auto; }
+  #fieldAppSignins .jobs-table-wrap { max-height: 320px; overflow: auto; }
   .dash-grid > .panel.fixed-h:has(> .admin-list-scroll) { overflow-y: auto; }
   .dash-grid > .panel.collapsed { height: auto; padding-bottom: 0; }
   .dash-grid > .panel.collapsed > :not(.panel-head):not(.dash-chrome):not(.dash-resize) { display: none; }
