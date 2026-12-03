@@ -6,7 +6,10 @@
 import { db, ensureSchema } from './db.mjs';
 import { moveRecord, jobRecord } from '../../lib/store.mjs';
 import { touchSeen } from '../../lib/field-signins.mjs';
-import { driverIdentityFromRequest, matchesDriver, matchesWorker, isSameIdentity } from '../../lib/driver-token.mjs';
+import { driverIdentityFromRequest, matchesDriver, matchesWorker, isSameIdentity, normalizePhone } from '../../lib/driver-token.mjs';
+
+const looseName = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+import { requireEnabledDriver } from '../../lib/driver-access.mjs';
 import { json, errorResponse } from '../../lib/http.mjs';
 import { StateError } from '../../lib/state.mjs';
 
@@ -63,9 +66,31 @@ export default async function handler(request) {
     const identity = driverIdentityFromRequest(request);
     if (!identity) throw new StateError('Sign in again', 401);
     const sql = db(); await ensureSchema(sql);
+    await requireEnabledDriver(sql, identity); // a revoked worker is refused now, not when the token expires
+    // The database does the first cut, so a phone open no longer downloads and parses every
+    // job and move ever saved. The SQL match is deliberately a little loose (phone by its last
+    // 10 digits, name by its letters and digits only, so accents and spacing never hide a job);
+    // matchesWorker / matchesDriver below are still the exact test, so the result is the same
+    // as before. A worker whose name has no plain letters or digits skips the cut and gets the
+    // old full scan.
+    const phone10 = normalizePhone(identity.phone);
+    const nameKey = looseName(identity.name);
+    const fullScan = !nameKey && !!String(identity.name || '').trim(); // a name the loose match cannot use
     const [moveRows, jobRows] = await Promise.all([
-      sql`select * from logistics_move_state order by updated_at desc`,
-      sql`select * from job_shared_state order by updated_at desc`,
+      sql`select * from logistics_move_state
+        where coalesce(data->'active', 'true'::jsonb) <> 'false'::jsonb
+          and coalesce(data->>'status', '') !~ 'complete|cancel'
+          and (${fullScan} = true
+            or (${phone10} <> '' and right(regexp_replace(coalesce(data->>'driverPhone', ''), '\\D', '', 'g'), 10) = ${phone10})
+            or (${nameKey} <> '' and regexp_replace(lower(coalesce(data->>'driverName', '')), '[^a-z0-9]', '', 'g') = ${nameKey}))
+        order by updated_at desc`,
+      sql`select * from job_shared_state
+        where active is not false
+          and (${fullScan} = true or exists (
+            select 1 from jsonb_array_elements(case when jsonb_typeof(data->'crew') = 'array' then data->'crew' else '[]'::jsonb end) w
+            where (${phone10} <> '' and right(regexp_replace(coalesce(w->>'phone', ''), '\\D', '', 'g'), 10) = ${phone10})
+               or (${nameKey} <> '' and regexp_replace(lower(coalesce(w->>'name', '')), '[^a-z0-9]', '', 'g') = ${nameKey})))
+        order by updated_at desc`,
       touchSeen(sql, identity.driverKey) // "Last opened" on Admin > Field App Access
     ]);
     const routes = moveRows.map(moveRecord)

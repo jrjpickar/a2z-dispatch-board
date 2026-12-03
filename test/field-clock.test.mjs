@@ -54,6 +54,8 @@ test('Make formats: MM/DD/YY and 07:05AM Pacific, hours to two decimals', () => 
 
 test('clock in needs location, the crew and today; saves distance and posts clockIn with jobId', async () => {
   await real.ensureSchema(sql);
+  await sql`insert into dispatch_driver_codes (driver_key, name, phone) values ('phone:5550000001', 'Ana Lopez', '+15550000001') on conflict (driver_key) do nothing`; // enabled for the Field App
+  await sql`insert into dispatch_driver_codes (driver_key, name, phone) values ('phone:5550000002', 'Bo Diaz', '+15550000002') on conflict (driver_key) do nothing`;
   const today = fc.pacificDay();
   await sql`insert into job_shared_state (job_id, version, active, data) values ('j1', 1, true, ${JSON.stringify({ jobAddress: '267 E 16th St, Costa Mesa, CA 92627', clientName: 'Kyle Matt', scopeOfWork: 'Kitchen demo', reportDate: today, reportTime: '07:00', crew: [{ name: 'Ana Lopez', phone: '+15550000001' }] })})`;
   await sql`insert into job_shared_state (job_id, version, active, data) values ('j2', 1, true, ${JSON.stringify({ jobAddress: '9 Later St', reportDate: '2099-01-01', crew: [{ name: 'Ana Lopez', phone: '+15550000001' }] })})`;
@@ -61,7 +63,7 @@ test('clock in needs location, the crew and today; saves distance and posts cloc
   let r = await call(ana, { op: 'clockIn', jobId: 'j1', requestId: rid() });
   assert.equal(r.status, 400); assert.match(r.data.error, /Location is required/);
   r = await call(ana, { op: 'clockIn', jobId: 'j1', requestId: rid(), location: { ...at(100), acc: 3000 } });
-  assert.equal(r.status, 422); assert.match(r.data.error, /too rough/);
+  assert.equal(r.status, 422); assert.match(r.data.error, /too rough/); assert.match(r.data.error, /Precise Location/);
   r = await call(bo, { op: 'clockIn', jobId: 'j1', requestId: rid(), location: at(100) });
   assert.equal(r.status, 403, 'not on the crew');
   r = await call(ana, { op: 'clockIn', jobId: 'j2', requestId: rid(), location: at(100) });
@@ -85,6 +87,7 @@ test('clock in needs location, the crew and today; saves distance and posts cloc
   // Same request again (double tap / retry): no second shift, no second run.
   r = await call(ana, { op: 'clockIn', jobId: 'j1', requestId: id, location: at(120) });
   assert.equal(r.data.replayed, true); assert.equal(makeRuns.length, 1);
+  assert.ok(r.data.clockIn && r.data.clockIn.at, 'a replay returns the same clockIn answer, so the app can show it');
   r = await call(ana, { op: 'clockIn', jobId: 'j1', requestId: rid(), location: at(120) });
   assert.equal(r.status, 409, 'already clocked in');
   assert.equal(geocodes, 1, 'job address looked up once');
@@ -134,6 +137,7 @@ test('clock out needs a work summary and location; posts clockOut with hours, sc
   assert.match(run.date, /^\d{2}\/\d{2}\/\d{2}$/); assert.match(run.time, /^\d{2}:\d{2}(AM|PM)$/); assert.match(run.clockInTime, /^\d{2}:\d{2}(AM|PM)$/);
   r = await call(ana, { op: 'clockOut', requestId: id, location: at(80), work: 'Demo, Cleanup' });
   assert.equal(r.data.replayed, true); assert.equal(makeRuns.length, 1, 'no second run on retry');
+  assert.equal(r.data.hoursWorked, 8.5, 'a replay returns hours worked'); assert.ok(r.data.clockOut && r.data.clockOut.at, 'a replay returns the clockOut answer');
   r = await call(ana, { op: 'clockOut', requestId: rid(), location: at(80), work: 'x y z' });
   assert.equal(r.status, 409, 'not clocked in anymore');
   r = await call(ana, null, 'GET');

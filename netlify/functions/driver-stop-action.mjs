@@ -4,6 +4,7 @@
 import { db, ensureSchema } from './db.mjs';
 import { json, readPayload, errorResponse } from '../../lib/http.mjs';
 import { driverIdentityFromRequest, matchesDriver } from '../../lib/driver-token.mjs';
+import { requireEnabledDriver } from '../../lib/driver-access.mjs';
 import { moveRecord, saveState } from '../../lib/store.mjs';
 import { StateError } from '../../lib/state.mjs';
 
@@ -17,6 +18,7 @@ export default async function handler(request) {
     const stopId = String(body.stopId || '').trim();
     if (!moveId || !stopId) throw new StateError('moveId and stopId are required');
     const sql = db(); await ensureSchema(sql);
+    await requireEnabledDriver(sql, identity);
     const [row] = await sql`select * from logistics_move_state where move_id = ${moveId}`;
     if (!row) throw new StateError('Route not found', 404);
     const move = moveRecord(row);

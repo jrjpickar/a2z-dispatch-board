@@ -17,6 +17,7 @@ const get = async token => { const res = await handler(new Request('https://boar
 
 test('field app worker sees own jobs today, 1 day out and 2 days out', async () => {
   await real.ensureSchema(sql);
+  await sql`insert into dispatch_driver_codes (driver_key, name, phone) values ('phone:5550000001', 'Ana Lopez', '+15550000001') on conflict (driver_key) do nothing`; // enabled for the Field App
   const me = [{ name: 'Ana Lopez', phone: '+15550000001' }], other = [{ name: 'Bo Diaz', phone: '+15550000002' }];
   const rows = [
     ['t0', day(0), me], ['t1', day(1), me], ['t2', day(2), me], ['t6', day(6), me],

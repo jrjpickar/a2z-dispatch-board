@@ -23,6 +23,15 @@ import { StateError } from '../../lib/state.mjs';
 import { requirePanel } from '../../lib/layout.mjs';
 import { getContact, updateContactNamePhone, getWorkerContact, temperatureOptions, pickTemperature, temperatureFieldId, findContactIdByPhone } from '../../lib/ghl.mjs';
 import { driverKeyFor } from '../../lib/driver-token.mjs';
+import { revokeDriverAccess, shiftKeysOf } from '../../lib/driver-access.mjs';
+import { closeShiftsOnRevoke } from '../../lib/clock-runs.mjs';
+// Takes Field App access away from everyone in `people` and closes any shift they left open.
+async function revokeFieldApp(sql, people, context) {
+  const removed = [];
+  for (const person of people) if (person && (person.name || person.phone)) removed.push(...await revokeDriverAccess(sql, person));
+  const keys = [...people.filter(Boolean).map(p => driverKeyFor(p)), ...shiftKeysOf(removed)];
+  await closeShiftsOnRevoke(sql, keys, context);
+}
 import { logActivity } from '../../lib/activity.mjs';
 import { queueEffectNow, sendHeldEffects } from '../../lib/effect-queue.mjs';
 
@@ -73,8 +82,7 @@ export default async function handler(request, context) {
         // Off the board means off everywhere on the board: GHL-added entry and Field App sign-in go too.
         let manual = null;
         if (contactId) [manual] = await sql`delete from dispatch_manual_workers where contact_id = ${contactId} returning name, phone`;
-        const keys = [...new Set([driverKeyFor({ phone, name }), manual ? driverKeyFor(manual) : ''].filter(Boolean))];
-        if (keys.length) await sql`delete from dispatch_driver_codes where driver_key = any(${keys})`;
+        await revokeFieldApp(sql, [{ phone, name }, manual], context);
       } else await sql`delete from dispatch_hidden_workers where worker_key = ${key}`;
       await logActivity(sql, session, body.action === 'hide' ? 'Removed worker from the board' : 'Restored worker to the board', name || phone, { contactId, role });
       return json({ ok: true, workers: await rows(sql), hidden: await hiddenRows(sql) });
@@ -84,7 +92,7 @@ export default async function handler(request, context) {
     if (body.action === 'edit') return json(await editWorker(sql, session, contactId, body));
     if (body.action === 'remove') {
       const [row] = await sql`delete from dispatch_manual_workers where contact_id = ${contactId} returning name, phone`;
-      if (row && body.revokeFieldApp !== false) await sql`delete from dispatch_driver_codes where driver_key = ${driverKeyFor(row)}`;
+      if (row && body.revokeFieldApp !== false) await revokeFieldApp(sql, [row], context);
       if (row) await logActivity(sql, session, 'Removed worker added from GHL', row.name, { contactId });
       return json({ ok: true, workers: await rows(sql), hidden: await hiddenRows(sql) });
     }

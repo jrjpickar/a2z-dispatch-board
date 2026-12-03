@@ -56,6 +56,7 @@ test('field request: sign in needed, GET serves the tool list', async () => {
 test('field request: one Make run per request, job checked, replay sends once', async () => {
   runs = []; answer = () => new Response('Accepted');
   await real.ensureSchema(sql);
+  await sql`insert into dispatch_driver_codes (driver_key, name, phone) values ('phone:5550000001', 'Ana Lopez', '+15550000001') on conflict (driver_key) do nothing`; // enabled for the Field App
   await sql`insert into job_shared_state (job_id, version, active, data) values ('jr1', 1, true, ${JSON.stringify({ jobAddress: '267 E 16th St', clientName: 'Kyle Matt', reportDate: '2026-11-19', crew: [{ name: 'Ana Lopez', phone: '+15550000001' }] })})`;
   await sql`insert into job_shared_state (job_id, version, active, data) values ('jr2', 1, true, ${JSON.stringify({ jobAddress: 'Not hers', crew: [{ name: 'Bo Diaz', phone: '+15550000002' }] })})`;
   const ok = await call(ana, { requestId: 'req-aaaa1111', message: 'Need 2 boxes of bags', tools: ['Grinder', 'Fake'], jobId: 'jr1', lang: 'en' });

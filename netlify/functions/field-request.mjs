@@ -11,6 +11,7 @@ import { json, readPayload, errorResponse } from '../../lib/http.mjs';
 import { driverIdentityFromRequest, matchesWorker } from '../../lib/driver-token.mjs';
 import { jobRecord } from '../../lib/store.mjs';
 import { StateError } from '../../lib/state.mjs';
+import { requireEnabledDriver } from '../../lib/driver-access.mjs';
 import { queueEffectNow, sendHeldEffects } from '../../lib/effect-queue.mjs';
 import { cleanRequest, requestPayload, toolGroups } from '../../lib/worker-request.mjs';
 
@@ -26,6 +27,7 @@ export default async function handler(request, context) {
     let clean;
     try { clean = cleanRequest(body); } catch (e) { throw new StateError(e.message, e.status || 400); }
     const sql = db(); await ensureSchema(sql);
+    await requireEnabledDriver(sql, identity);
     const [already] = await sql`select effect_id from dispatch_effects where kind = 'worker_request' and payload->>'requestId' = ${requestId} limit 1`;
     if (already) return json({ ok: true, queued: true, replayed: true });
     let job = {};
