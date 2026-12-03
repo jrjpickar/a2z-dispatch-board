@@ -38,7 +38,7 @@ const at = (ft, bearing = 45) => { // a reading `ft` feet from the pin
   return { lat: la2 * 180 / Math.PI, lng: lo2 * 180 / Math.PI, acc: 40 };
 };
 const SIG = 'data:image/png;base64,' + 'iVBORw0KGgo'.padEnd(800, 'A');
-const SIGN = { breaks: 'certified', locationConsent: true, signature: SIG };
+const SIGN = { breaks: 'certified', locationConsent: true, signature: SIG, overtimeAuthorizedBy: 'Mike Torres' }; // the name only counts on a shift over 8 hours
 let n = 0; const rid = () => 'req' + Date.now().toString(36) + (++n).toString().padStart(4, '0');
 
 test('Make formats: MM/DD/YY and 07:05AM Pacific, hours to two decimals', () => {
@@ -122,9 +122,13 @@ test('clock out needs a work summary and location; posts clockOut with hours, sc
   assert.equal(r.status, 400); assert.match(r.data.error, /Sign with your finger/);
   r = await call(ana, { op: 'clockOut', requestId: rid(), location: at(80), work: 'Demo', ...SIGN, signature: 'data:image/png;base64,' + 'A'.repeat(95000) });
   assert.equal(r.status, 400); assert.match(r.data.error, /too big/);
+  r = await call(ana, { op: 'clockOut', requestId: rid(), location: at(80), work: 'Demo', ...SIGN, overtimeAuthorizedBy: undefined });
+  assert.equal(r.status, 400); assert.equal(r.data.code, 'overtime_required'); assert.match(r.data.error, /authorized the overtime/);
+  r = await call(ana, { op: 'clockOut', requestId: rid(), location: at(80), work: 'Demo', ...SIGN, overtimeAuthorizedBy: ' ' });
+  assert.equal(r.status, 400); assert.equal(r.data.code, 'overtime_required');
   assert.equal(makeRuns.length, 0, 'nothing sent for refused clock outs');
   const id = rid();
-  r = await call(ana, { op: 'clockOut', requestId: id, location: at(80), work: 'Demo, Cleanup', notes: 'Need a dumpster swap', lang: 'es', ...SIGN });
+  r = await call(ana, { op: 'clockOut', requestId: id, location: at(80), work: 'Demo, Cleanup', notes: 'Need a dumpster swap', lang: 'es', ...SIGN, overtimeAuthorizedBy: 'Mike "Torres"' });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.open, null); assert.equal(r.data.hoursWorked, 8.5);
   assert.equal(makeRuns.length, 1);
@@ -132,6 +136,7 @@ test('clock out needs a work summary and location; posts clockOut with hours, sc
   assert.equal(run.action, 'clockOut'); assert.equal(run.jobId, 'j1'); assert.equal(run.hoursWorked, 8.5);
   assert.equal(run.dayOfWeek, fc.weekday(run.clockOutAt), 'dayOfWeek is the clock out day'); assert.match(run.dayOfWeek, /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/);
   assert.equal(run.scopeOfWork, 'Demo; Cleanup'); assert.equal(run.notes, 'Need a dumpster swap'); assert.equal(run.language, 'es');
+  assert.equal(run.overtime, true); assert.equal(run.overtimeAuthorizedBy, "Mike 'Torres'");
   assert.equal(run.breaksCertified, true); assert.equal(run.locationConsent, true); assert.match(run.certification, /^By signing I hereby certify/);
   assert.equal(run.signedBy, 'Ana Lopez'); assert.ok(run.signedAt); assert.equal(run.signature, SIG.split(',')[1], 'signature as base64 PNG');
   assert.match(run.date, /^\d{2}\/\d{2}\/\d{2}$/); assert.match(run.time, /^\d{2}:\d{2}(AM|PM)$/); assert.match(run.clockInTime, /^\d{2}:\d{2}(AM|PM)$/);
@@ -260,4 +265,15 @@ test('jobAddress: source of truth is the board job name (GHL feed), then saved d
   assert.equal(makeRuns.at(-1).jobAddress, '1 Saved St; Irvine; CA');
   r = await call(bo, { op: 'clockOut', requestId: rid(), location: at(60), work: 'Demo', ...SIGN });
   assert.equal(r.status, 200); assert.equal(makeRuns.at(-1).jobAddress, '1 Saved St; Irvine; CA');
+});
+
+test('overtime: only a shift over 8 hours needs who authorized it', () => {
+  const body = { work: 'Demo', breaks: 'certified', locationConsent: true };
+  const ok = fc.cleanSummary(body, 'en', 8);
+  assert.equal(ok.overtime, undefined); assert.equal(ok.overtimeAuthorizedBy, undefined, '8.00 hours is not overtime');
+  assert.throws(() => fc.cleanSummary(body, 'en', 8.01), e => e.code === 'overtime_required');
+  assert.throws(() => fc.cleanSummary({ ...body, overtimeAuthorizedBy: 'A' }, 'en', 9), e => e.code === 'overtime_required');
+  const ot = fc.cleanSummary({ ...body, overtimeAuthorizedBy: 'Art Jr' }, 'en', 9.5);
+  assert.equal(ot.overtime, true); assert.equal(ot.overtimeAuthorizedBy, 'Art Jr');
+  assert.equal(fc.cleanSummary({ ...body, overtimeAuthorizedBy: 'Art Jr' }, 'en', 6).overtimeAuthorizedBy, undefined, 'a name sent on a short shift is dropped');
 });

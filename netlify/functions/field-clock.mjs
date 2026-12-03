@@ -17,7 +17,7 @@ import { sendClockRun, autoClose } from '../../lib/clock-runs.mjs';
 import { AUTO_CLOSE_MS, clockRules, cleanReading, judge, jobPin, cachedPin, jobIsToday, cleanSummary, cleanSignature, clockPayload, resolveJobAddress, shiftView, pacificDay, hoursBetween, PING_MIN_MS, TRAIL_MAX } from '../../lib/field-clock.mjs';
 
 const asJson = v => typeof v === 'string' ? JSON.parse(v) : v;
-const fail = e => { throw new StateError(e.message, e.status || 400); };
+const fail = e => { throw Object.assign(new StateError(e.message, e.status || 400), e.code ? { code: e.code } : {}); };
 // `keys` = every worker_key this person's shifts may be saved under (see identityKeys), so
 // signing in by phone or by name always shows the same open shift.
 async function openShifts(sql, keys) {
@@ -104,7 +104,7 @@ export default async function handler(request, context) {
       const open = await openShift(sql, keys);
       if (!open) throw new StateError("You're not clocked in. Refresh the app.", 409);
       let summary, reading, signature;
-      try { summary = cleanSummary(body, body.lang); signature = cleanSignature(body.signature); reading = cleanReading(body.location, rules); } catch (e) { fail(e); }
+      try { summary = cleanSummary(body, body.lang, hoursBetween(asJson(open.clock_in).at, new Date().toISOString())); signature = cleanSignature(body.signature); reading = cleanReading(body.location, rules); } catch (e) { fail(e); }
       // Current address from the source of truth (the board's job name may have been
       // filled in or corrected since clock in); keep the clock in address if none.
       const jobAddress = (await resolveJobAddress(sql, open.job_id).catch(() => '')) || open.job_address || '';

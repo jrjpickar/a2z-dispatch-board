@@ -43,7 +43,7 @@ export default async function handler(request) {
         trail: r.trail.filter(p => Number.isFinite(p.lat)).map(p => ({ at: p.at, lat: p.lat, lng: p.lng, status: p.status })),
         summary: r.summary ? { work: r.summary.work || '', notes: r.summary.notes || '', lang: r.summary.lang || '',
           breaksCertified: typeof r.summary.breaksCertified === 'boolean' ? r.summary.breaksCertified : null, breaksNote: r.summary.breaksNote || '',
-          locationConsent: r.summary.locationConsent === true, signedAt: r.signature ? r.summary.at || '' : '', hasSignature: !!r.signature, auto: !!r.summary.auto } : null
+          locationConsent: r.summary.locationConsent === true, overtime: r.summary.overtime === true, overtimeAuthorizedBy: r.summary.overtimeAuthorizedBy || '', signedAt: r.signature ? r.summary.at || '' : '', hasSignature: !!r.signature, auto: !!r.summary.auto } : null
       }));
     const jobIds = [...new Set(shifts.map(s => s.jobId))];
     const pins = jobIds.length ? await sql`select job_id, lat, lng from job_geocode where job_id = any(${jobIds}) and lat is not null` : [];

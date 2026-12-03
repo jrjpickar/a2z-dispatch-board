@@ -7539,7 +7539,8 @@ function tcSignOff(s) {
   const breaks = m.breaksCertified === true ? '<span class="tc-chip onsite"><i></i>Certified breaks given</span>'
     : m.breaksCertified === false ? `<span class="tc-chip flag"><i></i>Not all breaks given</span>${m.breaksNote ? ' ' + escapeAttr(m.breaksNote) : ''}` : '<span class="eod-muted">Not asked</span>';
   const sig = m.hasSignature ? `<a class="tc-sig" href="/api/time-clock?signature=${encodeURIComponent(s.id)}" target="_blank" rel="noopener" title="Open the signature"><img src="/api/time-clock?signature=${encodeURIComponent(s.id)}" alt="Signature of ${escapeAttr(s.workerName)}" loading="lazy"></a><span class="eod-muted">${escapeAttr(s.workerName)} · ${escapeAttr(new Date(m.signedAt || s.clockOut?.at).toLocaleString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span>` : '<span class="eod-muted">No signature</span>';
-  return `<div><span class="k">Breaks</span>${breaks}</div><div><span class="k">Location consent</span>${m.locationConsent ? 'Yes' : '<span class="eod-muted">No</span>'}</div><div class="tc-sig-row"><span class="k">Signed</span>${sig}</div>`;
+  const ot = m.overtime ? `<div><span class="k">Overtime</span><span class="tc-chip flag"><i></i>Over 8 hrs</span> Authorized by ${escapeAttr(m.overtimeAuthorizedBy || 'not entered')}</div>` : '';
+  return `${ot}<div><span class="k">Breaks</span>${breaks}</div><div><span class="k">Location consent</span>${m.locationConsent ? 'Yes' : '<span class="eod-muted">No</span>'}</div><div class="tc-sig-row"><span class="k">Signed</span>${sig}</div>`;
 }
 function tcStale(s) { return !s.clockOut && Date.now() - Date.parse(s.last?.at || s.clockIn.at) > TC_STALE_MS; }
 function tcLiveCell(s) {
@@ -7564,7 +7565,7 @@ function pacificToUtcIso(ymd, hhmm) {
   return new Date(guess - (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - guess)).toISOString();
 }
 function tcFlag(s, job) {
-  return !!s.clockOut?.auto || s.summary?.breaksCertified === false || s.clockIn?.status === 'away' || s.clockOut?.status === 'away' || (!s.clockOut && (s.last?.status === 'away' || tcStale(s))) || tcPastEnd(s, job) || !!s.summary?.notes;
+  return !!s.clockOut?.auto || s.summary?.breaksCertified === false || s.clockIn?.status === 'away' || s.clockOut?.status === 'away' || (!s.clockOut && (s.last?.status === 'away' || tcStale(s))) || tcPastEnd(s, job) || !!s.summary?.overtime || !!s.summary?.notes;
 }
 function tcGroups(day) {
   const feed = new Map((dashboardData.jobs || []).map(j => [j.id, j]));

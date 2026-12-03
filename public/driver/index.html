@@ -209,6 +209,10 @@
   .tool-group h4 { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--grey-dark); }
   .tool-count { font-size: 12px; font-weight: 600; color: var(--orange-dark); }
   .sheet .btn-ghost { width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .ot-box { display: grid; gap: 8px; padding: 12px; border: 1.5px solid var(--orange); border-radius: 10px; background: var(--orange-tint-soft); }
+  .ot-box h4 { margin: 0; font-family: 'Oswald', sans-serif; text-transform: uppercase; font-size: 14px; letter-spacing: 0.04em; color: var(--orange-dark); }
+  .ot-box .sub { font-size: 13px; }
+  .sheet input.ot-in { width: 100%; padding: 12px 10px; border-radius: 9px; border: 1px solid var(--border); font-family: inherit; font-size: 16px; color: var(--ink); background: #fff; }
   .signoff { border-top: 1px solid var(--border); padding-top: 12px; display: grid; gap: 10px; }
   .signoff h4 { margin: 0; font-family: 'Oswald', sans-serif; text-transform: uppercase; font-size: 14px; letter-spacing: 0.04em; }
   .opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 13.5px; line-height: 1.4; cursor: pointer; background: #fff; }
@@ -362,7 +366,8 @@
       notesL: 'Anything dispatch should know? (optional)', notesPh: 'Ex: Ran out of bags, need a dumpster swap tomorrow', errWork: 'Write a few words about the work done.', cancel: 'Cancel', map: 'Map',
       signOffT: 'Sign off', certBreaks: 'By signing I hereby certify that I was given my breaks in accordance with labor laws and the above information is true to the best of my knowledge.',
       consent: 'I consent to my location being tracked during my shifts.', signHere: 'Sign here with your finger', clearSig: 'Clear', signedAs: 'Signing as {n}',
-      errBreaks: 'Check the breaks statement to clock out.', errConsent: 'Check the location consent to clock out.', errSign: 'Sign with your finger before you clock out.'
+      errBreaks: 'Check the breaks statement to clock out.', errConsent: 'Check the location consent to clock out.', errSign: 'Sign with your finger before you clock out.',
+      otT: 'Overtime', otNote: 'You have been clocked in over 8 hours ({h} hrs).', otL: 'Who authorized this overtime?', otPh: 'Name of supervisor or manager', errOt: 'Enter who authorized the overtime.'
     },
     es: {
       signOut: 'Cerrar Sesión',
@@ -426,7 +431,8 @@
       notesL: '¿Algo que despacho deba saber? (opcional)', notesPh: 'Ej: Se acabaron las bolsas, hay que cambiar el contenedor mañana', errWork: 'Escribe unas palabras sobre el trabajo hecho.', cancel: 'Cancelar', map: 'Mapa',
       signOffT: 'Firma', certBreaks: 'Al firmar, certifico que se me dieron mis descansos de acuerdo con las leyes laborales y que la información anterior es verdadera a mi leal saber y entender.',
       consent: 'Doy mi consentimiento para que se rastree mi ubicación durante mis turnos.', signHere: 'Firma aquí con tu dedo', clearSig: 'Borrar', signedAs: 'Firmando como {n}',
-      errBreaks: 'Marca la declaración de descansos para marcar salida.', errConsent: 'Marca el consentimiento de ubicación para marcar salida.', errSign: 'Firma con tu dedo antes de marcar salida.'
+      errBreaks: 'Marca la declaración de descansos para marcar salida.', errConsent: 'Marca el consentimiento de ubicación para marcar salida.', errSign: 'Firma con tu dedo antes de marcar salida.',
+      otT: 'Horas extra', otNote: 'Llevas más de 8 horas con la entrada marcada ({h} h).', otL: '¿Quién autorizó estas horas extra?', otPh: 'Nombre del supervisor o gerente', errOt: 'Escribe quién autorizó las horas extra.'
     }
   };
 
@@ -519,7 +525,7 @@
     } finally { if (timer) clearTimeout(timer); }
     if (!response.ok) {
       const message = (body && body.error) || ('Request failed (' + response.status + ')');
-      const error = new Error(message); error.status = response.status; throw error;
+      const error = new Error(message); error.status = response.status; if (body && body.code) error.apiCode = body.code; throw error;
     }
     return body;
   }
@@ -742,7 +748,8 @@
   let clock = { open: null, recent: [] };
   let clockInReq = { jobId: '', id: '' }; // same requestId while a clock in is retried after no signal
   let clockBusy = '', clockMsg = null, permState = 'unknown', fixTab = /android/i.test(navigator.userAgent) ? 'android' : 'ios';
-  let sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '' }, sumReady = false;
+  let otForce = false;
+  let sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '', ot: '' }, sumReady = false;
   let watchId = null, lastPingAt = 0, lastSent = null;
   const ICON_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
   const ICON_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -893,17 +900,18 @@
     clockBusy = jobId; clockMsg = null; redraw();
     try {
       const location = await getPosition();
-      const res = await api('/api/field-clock', { method: 'POST', timeoutMs: 30000, body: JSON.stringify({ op: 'clockOut', requestId: sumReady, location, work: sumDraft.work, notes: sumDraft.notes, breaks: sumDraft.breaks, locationConsent: sumDraft.consent, signature: sumDraft.signature, lang: currentLang }) });
+      const res = await api('/api/field-clock', { method: 'POST', timeoutMs: 30000, body: JSON.stringify({ op: 'clockOut', requestId: sumReady, location, work: sumDraft.work, notes: sumDraft.notes, breaks: sumDraft.breaks, locationConsent: sumDraft.consent, signature: sumDraft.signature, overtimeAuthorizedBy: sumDraft.ot, lang: currentLang }) });
       clock = { open: res.open, recent: res.recent || [] };
-      sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '' }; sumReady = false;
+      sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '', ot: '' }; sumReady = false; otForce = false;
       const r = res.clockOut || ((res.recent || [])[0] || {}).clockOut || {};
       clockMsg = { jobId, tone: r.status === 'away' ? 'warn' : 'ok', text: t('outOk', { t: fmtTime(r.at || new Date().toISOString()), h: String(res.hoursWorked ?? ''), r: resultText(r) }) + tomorrowLine() };
     } catch (error) {
       if (error.status === 401) return goToLogin(t('sessionEnded'));
       // 409 = the server has no open shift for this worker (closed on another phone, or closed automatically).
       // The saved summary and request id belong to that old shift, so they must not carry into the next clock out.
+      if (error.apiCode === 'overtime_required') { otForce = true; sumReady = false; clockMsg = null; clockBusy = ''; redraw(); return openSummary(jobId); }
       const stale = error.status === 409;
-      if (stale) { sumReady = false; sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '' }; }
+      if (stale) { sumReady = false; otForce = false; sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '', ot: '' }; }
       clockMsg = { jobId, tone: 'bad', text: (error.code === 1 ? t('errBlocked') : error.code ? t('errNoFix') : error.message) + (stale ? '' : ' ' + t('sumSaved')) };
       if (error.code === 1) openFix();
       if (stale) await loadClock();
@@ -963,13 +971,18 @@
     canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('pointerleave', end);
     return { clear() { ctx.clearRect(0, 0, W, H); inked = 0; } };
   }
+  // Shift length so far, in hours (clock in to now).
+  const openHours = () => clock.open && clock.open.clockIn ? (Date.now() - Date.parse(clock.open.clockIn.at)) / 3600000 : 0;
   function openSummary(jobId) {
+    const otNeeded = otForce || openHours() > 8;
     const el = sheet('<form class="sheet" id="sumForm" novalidate role="dialog" aria-labelledby="sumT">'
       + '<div><h3 id="sumT">' + escapeHtml(t('sumT')) + '</h3><div class="sub">' + escapeHtml(t('sumB')) + '</div></div>'
       + '<label for="sumWork">' + escapeHtml(t('workL')) + '</label>'
       + '<div class="quick">' + t('chips').map(c => '<button type="button" data-chip="' + escapeHtml(c) + '"></button>').join('') + '</div>'
       + '<textarea id="sumWork" maxlength="600" placeholder="' + escapeHtml(t('workPh')) + '"></textarea>'
       + '<label for="sumNotes">' + escapeHtml(t('notesL')) + '</label><textarea class="short" id="sumNotes" maxlength="400" placeholder="' + escapeHtml(t('notesPh')) + '"></textarea>'
+      + (otNeeded ? '<div class="ot-box"><h4>' + escapeHtml(t('otT')) + '</h4><div class="sub">' + escapeHtml(t('otNote', { h: (Math.max(openHours(), 8.01)).toFixed(1) })) + '</div>'
+        + '<label for="sumOt">' + escapeHtml(t('otL')) + '</label><input type="text" id="sumOt" class="ot-in" maxlength="80" autocomplete="off" autocapitalize="words" placeholder="' + escapeHtml(t('otPh')) + '"></div>' : '')
       + '<div class="signoff"><h4>' + escapeHtml(t('signOffT')) + '</h4>'
       + '<label class="opt" id="optCert"><input type="checkbox" id="sumCert"><span>' + escapeHtml(t('certBreaks')) + '</span></label>'
       + '<label class="opt" id="optConsent"><input type="checkbox" id="sumConsent"><span>' + escapeHtml(t('consent')) + '</span></label>'
@@ -980,6 +993,7 @@
       + '<button type="button" class="btn-ghost" id="sumCancel">' + escapeHtml(t('cancel')) + '</button></form>');
     const work = $('sumWork'), notes = $('sumNotes');
     work.value = sumDraft.work; notes.value = sumDraft.notes;
+    if (otNeeded) { $('sumOt').value = sumDraft.ot; $('sumOt').addEventListener('input', () => { sumDraft.ot = $('sumOt').value; }); }
     // Quick add: each one goes in once. Tapping an added one takes it back out.
     const parts = text => text.split(',').map(x => x.trim()).filter(Boolean);
     const has = c => parts(sumDraft.work).some(x => x.toLowerCase() === c.toLowerCase());
@@ -1007,6 +1021,7 @@
       e.preventDefault();
       const err = m => { $('sumErr').textContent = m; };
       if (sumDraft.work.trim().length < 3) { err(t('errWork')); work.focus(); return; }
+      if (otNeeded && sumDraft.ot.trim().length < 2) { err(t('errOt')); $('sumOt').focus(); return; }
       if (!sumDraft.breaks) { err(t('errBreaks')); $('optCert').scrollIntoView({ block: 'center' }); return; }
       if (!sumDraft.consent) { err(t('errConsent')); $('optConsent').scrollIntoView({ block: 'center' }); return; }
       if (!sumDraft.signature) { err(t('errSign')); $('sigPad').scrollIntoView({ block: 'center' }); return; }
@@ -1131,7 +1146,7 @@
     stopPolling();
     clearSession();
     reqDraft = { message: '', tools: [], jobId: null };
-    clock = { open: null, recent: [] }; sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '' }; sumReady = false; clockMsg = null; closeSheet(); syncLiveLocation();
+    clock = { open: null, recent: [] }; sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '', ot: '' }; sumReady = false; clockMsg = null; closeSheet(); syncLiveLocation();
     topbarWho.hidden = true;
     homeView.hidden = true; loginView.hidden = false;
     loginError.classList.remove('show');
