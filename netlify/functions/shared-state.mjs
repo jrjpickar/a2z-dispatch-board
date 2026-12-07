@@ -8,6 +8,7 @@ import { linkChangeOrder, unlinkChangeOrder } from '../../lib/change-order.mjs';
 import { sessionFromRequest } from '../../lib/session.mjs';
 import { logActivity } from '../../lib/activity.mjs';
 import { refreshTimer } from '../../lib/hold-timer.mjs';
+import { peekPoll, rememberPoll } from '../../lib/poll-cache.mjs';
 // A since time a little in the past so a save that landed while the last poll ran is never missed.
 function sinceParam(request) {
   const raw = new URL(request.url).searchParams.get('since');
@@ -19,22 +20,29 @@ export default async function handler(request) {
     if (!['GET', 'POST'].includes(request.method)) return json({ error: 'Method not allowed' }, 405, { Allow: 'GET, POST' });
     if (request.method === 'POST') await authorizeWrite(request);
     else await authorizeRead(request);
+    if (request.method === 'GET') {
+      // Repeat poll with nothing newer: answer from memory, no database wake (lib/poll-cache.mjs).
+      const quick = peekPoll('jobs', sinceParam(request));
+      if (quick && new URL(request.url).searchParams.get('view') !== 'closed') return json({ sharedState: [], pendingSync: quick.extra, serverTime: quick.serverTime, partial: true });
+    }
     const sql = db(); await ensureSchema(sql);
     if (request.method === 'GET') {
       // ?view=closed: every job closed on the board, for the Completed tab (loaded only when it's opened).
       if (new URL(request.url).searchParams.get('view') === 'closed') {
-        const [[{ now }], rows] = await Promise.all([sql`select now() as now`, sql`select * from job_shared_state where active = false order by updated_at desc`]);
+        const [[{ now }], rows] = await Promise.all([sql`select now() as now`, sql`select job_id, data, active, version, updated_at from job_shared_state where active = false order by updated_at desc`]);
         return json({ sharedState: rows.map(jobRecord), serverTime: new Date(now).toISOString() });
       }
       // ?since=<serverTime from the last answer>: only rows changed after it (polls stay tiny).
       const since = sinceParam(request);
       const [rows, pendingSync, [{ now }]] = await Promise.all([
-        since ? sql`select * from job_shared_state where updated_at > ${since} order by updated_at desc`
-              : sql`select * from job_shared_state order by updated_at desc`,
+        since ? sql`select job_id, data, active, version, updated_at from job_shared_state where updated_at > ${since} order by updated_at desc`
+              : sql`select job_id, data, active, version, updated_at from job_shared_state order by updated_at desc`,
         sql`select job_id as "jobId", last_error as error from dispatch_crm_sync where pending = true`,
         sql`select now() as now`
       ]);
-      return json({ sharedState: rows.map(jobRecord), pendingSync, serverTime: new Date(now).toISOString(), partial: !!since });
+      const serverTime = new Date(now).toISOString();
+      if (since) rememberPoll('jobs', { max: rows.length ? new Date(rows[0].updated_at).getTime() : since.getTime(), serverTime, extra: pendingSync });
+      return json({ sharedState: rows.map(jobRecord), pendingSync, serverTime, partial: !!since });
     }
     const payload = await readPayload(request);
     if (payload.action === 'complete') {

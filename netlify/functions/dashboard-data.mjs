@@ -97,7 +97,7 @@ export default async function handler(request) {
     const idList = ids.length ? ids : [''];
     const [{ now }] = await sql`select now() as now`;
     const sharedRows = await sql`
-      select *
+      select job_id, data, active, version, updated_at
       from job_shared_state
       where active = true or job_id = any(${idList}) or data->>'parentJobId' = any(${idList})
       order by updated_at desc

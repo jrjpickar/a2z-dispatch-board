@@ -1,3 +1,4 @@
+import { clearAuthCache } from '../../lib/ttl-cache.mjs';
 // Admin list on the board.
 //   GET  /api/admins -> { admins: [...], bootstrap: [...] }  (any signed-in user)
 //   POST /api/admins { action: "add" | "remove", userId }     (senior admins only)
@@ -39,6 +40,7 @@ export default async function handler(request) {
       else await sql`insert into dispatch_user_roles (user_id, name, email, role, set_by) values (${user.id}, ${user.name}, ${user.email || ''}, ${role}, ${session.name})
         on conflict (user_id) do update set name = excluded.name, email = excluded.email, role = excluded.role, set_by = excluded.set_by, updated_at = now()`;
       await logActivity(sql, session, role === 'blocked' ? 'Blocked access' : role === 'viewer' ? 'Made viewer (read only)' : current?.role === 'blocked' ? 'Unblocked (now a user)' : 'Made user (dispatcher)', user.name, { userId: user.id });
+      clearAuthCache();
       return json({ ok: true, admins: await adminRows(sql), roles: await roleRows(sql) });
     }
     const session = await requireSenior(request, sql);
@@ -56,6 +58,7 @@ export default async function handler(request) {
       await sql`delete from dispatch_admins where user_id = ${id}`;
       if (row) await logActivity(sql, session, 'Revoked admin', row.name, { userId: id });
     } else throw new StateError('Unknown admin action');
+    clearAuthCache();
     return json({ ok: true, admins: await adminRows(sql), roles: await roleRows(sql) });
   } catch (error) { return errorResponse(error); }
 }

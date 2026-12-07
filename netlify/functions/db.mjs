@@ -58,11 +58,15 @@ async function createSchema(sql) {
   `;
 
   await sql`alter table job_shared_state add column if not exists version integer not null default 1`;
+  // Poll and board reads filter / sort on updated_at and on the parent job id.
+  await sql`create index if not exists job_shared_state_updated_idx on job_shared_state (updated_at desc)`;
+  await sql`create index if not exists job_shared_state_parent_idx on job_shared_state ((data->>'parentJobId'))`;
   await sql`create table if not exists logistics_move_state (
     move_id text primary key, data jsonb not null default '{}'::jsonb,
     updated_at timestamptz not null default now(), version integer not null default 1
   )`;
   await sql`alter table logistics_move_state add column if not exists version integer not null default 1`;
+  await sql`create index if not exists logistics_move_state_updated_idx on logistics_move_state (updated_at desc)`;
   await sql`create table if not exists dispatch_requests (
     request_id text primary key, fingerprint text not null, result jsonb not null,
     created_at timestamptz not null default now()
@@ -205,6 +209,7 @@ async function createSchema(sql) {
   await sql`alter table field_shifts add column if not exists signature text`;
   await sql`create unique index if not exists field_shifts_one_open on field_shifts (worker_key) where clock_out is null`;
   await sql`create index if not exists field_shifts_worker_idx on field_shifts (worker_key, created_at desc)`;
+  await sql`create index if not exists field_shifts_created_idx on field_shifts (created_at)`;
   // Field app sign in activity (lib/field-signins.mjs), shown under Admin > Field App Access.
   await sql`create table if not exists field_app_signins (
     id bigserial primary key, at timestamptz not null default now(), driver_key text not null default '', name text not null default '',

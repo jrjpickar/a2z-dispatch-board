@@ -54,7 +54,7 @@ export default async function handler(request) {
     const pipelineId = process.env.CONTAINER_PIPELINE_ID || DEFAULT_CONTAINER_PIPELINE_ID;
     const [opportunities, stateRows] = await Promise.all([
       searchContainerOpportunities(token, locationId, pipelineId),
-      sql`select * from logistics_move_state order by updated_at desc`
+      sql`select move_id, data, version, updated_at from logistics_move_state order by updated_at desc`
     ]);
 
     const moves = new Map(opportunities.map(opportunity => {
