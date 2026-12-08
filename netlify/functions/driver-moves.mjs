@@ -9,6 +9,7 @@ import { touchSeen } from '../../lib/field-signins.mjs';
 import { driverIdentityFromRequest, matchesDriver, matchesWorker, isSameIdentity, normalizePhone } from '../../lib/driver-token.mjs';
 
 const looseName = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+import { canUseDriverWorksheet } from '../../lib/driver-worksheet.mjs';
 import { requireEnabledDriver } from '../../lib/driver-access.mjs';
 import { json, errorResponse } from '../../lib/http.mjs';
 import { StateError } from '../../lib/state.mjs';
@@ -76,7 +77,7 @@ export default async function handler(request) {
     const phone10 = normalizePhone(identity.phone);
     const nameKey = looseName(identity.name);
     const fullScan = !nameKey && !!String(identity.name || '').trim(); // a name the loose match cannot use
-    const [moveRows, jobRows] = await Promise.all([
+    const [moveRows, jobRows, canLogWorksheet] = await Promise.all([
       sql`select * from logistics_move_state
         where coalesce(data->'active', 'true'::jsonb) <> 'false'::jsonb
           and coalesce(data->>'status', '') !~ 'complete|cancel'
@@ -91,6 +92,7 @@ export default async function handler(request) {
             where (${phone10} <> '' and right(regexp_replace(coalesce(w->>'phone', ''), '\\D', '', 'g'), 10) = ${phone10})
                or (${nameKey} <> '' and regexp_replace(lower(coalesce(w->>'name', '')), '[^a-z0-9]', '', 'g') = ${nameKey})))
         order by updated_at desc`,
+      canUseDriverWorksheet(sql, identity),
       touchSeen(sql, identity.driverKey) // "Last opened" on Admin > Field App Access
     ]);
     const routes = moveRows.map(moveRecord)
@@ -99,6 +101,6 @@ export default async function handler(request) {
     const jobs = jobRows.map(jobRecord)
       .filter(j => j.active !== false && matchesWorker(j, identity))
       .map(j => workerJob(j, identity));
-    return json({ name: identity.name, routes, jobs }, 200, { 'cache-control': 'no-store' });
+    return json({ name: identity.name, routes, jobs, canLogWorksheet }, 200, { 'cache-control': 'no-store' });
   } catch (error) { return errorResponse(error); }
 }

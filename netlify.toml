@@ -39,6 +39,11 @@
   to = "/.netlify/functions/driver-log"
   status = 200
 
+[[redirects]]
+  from = "/api/driver-worksheet"
+  to = "/.netlify/functions/driver-worksheet"
+  status = 200
+
 [[headers]]
   for = "/api/*"
   [headers.values]

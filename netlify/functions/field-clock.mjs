@@ -9,10 +9,11 @@
 // under Admin > Make / GHL problems with Retry, like every other webhook.
 import { db, ensureSchema } from './db.mjs';
 import { json, readPayload, errorResponse } from '../../lib/http.mjs';
-import { driverIdentityFromRequest, matchesWorker, identityKeys } from '../../lib/driver-token.mjs';
-import { jobRecord } from '../../lib/store.mjs';
+import { driverIdentityFromRequest, matchesWorker, identityKeys, normalizePhone } from '../../lib/driver-token.mjs';
+import { jobRecord, moveRecord } from '../../lib/store.mjs';
 import { StateError } from '../../lib/state.mjs';
 import { requireEnabledDriver } from '../../lib/driver-access.mjs';
+import { canUseDriverWorksheet, driverRoutePrefix, isDriverRouteShift, routeClockJob } from '../../lib/driver-worksheet.mjs';
 import { sendClockRun, autoClose } from '../../lib/clock-runs.mjs';
 import { AUTO_CLOSE_MS, clockRules, cleanReading, judge, jobPin, cachedPin, jobIsToday, cleanSummary, cleanSignature, clockPayload, resolveJobAddress, shiftView, pacificDay, hoursBetween, PING_MIN_MS, TRAIL_MAX } from '../../lib/field-clock.mjs';
 
@@ -64,6 +65,7 @@ export default async function handler(request, context) {
       if (!jobId) throw new StateError('Pick the job to clock in to');
       const shiftId = `shift-${requestId}`;
       const [already] = await sql`select * from field_shifts where id = ${shiftId}`;
+      if (already && !keys.includes(already.worker_key)) throw new StateError('Request ID already used.', 409);
       if (already) { // a retry after no signal: same answer the first tap would have got
         const cin = asJson(already.clock_in);
         return json({ ok: true, replayed: true, clockIn: { at: cin.at, status: cin.status, dist: cin.dist }, ...(await state(sql, keys)) });
@@ -73,15 +75,31 @@ export default async function handler(request, context) {
         const forgotten = Date.now() - Date.parse(asJson(open.clock_in).at) >= AUTO_CLOSE_MS;
         if (!forgotten) throw new StateError(`You're still clocked in at ${open.job_address || 'another job'}. Clock out there first.`, 409);
       }
-      const [row] = await sql`select * from job_shared_state where job_id = ${jobId}`;
-      const job = row ? jobRecord(row) : null;
-      if (!job || job.active === false || !matchesWorker(job, identity)) throw new StateError("You're not on this job's crew. Check with dispatch.", 403);
+      const routeShift = isDriverRouteShift(jobId);
+      let job;
+      if (routeShift) {
+        const moveId = jobId.slice(driverRoutePrefix.length);
+        const [row] = await sql`select * from logistics_move_state where move_id = ${moveId}`;
+        const move = row ? moveRecord(row) : null;
+        const assignedPhone = normalizePhone(move?.driverPhone);
+        const assignedName = String(move?.driverName || '').trim().toLowerCase();
+        const assigned = assignedPhone ? assignedPhone === normalizePhone(identity.phone)
+          : !!assignedName && assignedName === identity.name?.trim().toLowerCase();
+        if (!move || move.active === false || /complete|cancel/i.test(move.status || '') || !assigned || !await canUseDriverWorksheet(sql, identity)) {
+          throw new StateError("You're not assigned to this route. Check with dispatch.", 403);
+        }
+        job = routeClockJob(move);
+      } else {
+        const [row] = await sql`select * from job_shared_state where job_id = ${jobId}`;
+        job = row ? jobRecord(row) : null;
+        if (!job || job.active === false || !matchesWorker(job, identity)) throw new StateError("You're not on this job's crew. Check with dispatch.", 403);
+      }
       if (!jobIsToday(job)) throw new StateError("This job isn't scheduled for today. Check with dispatch.", 409);
       let reading; try { reading = cleanReading(body.location, rules); } catch (e) { fail(e); }
       if (open) await autoClose(sql, open, context); // only reached for a forgotten one (checked above)
       // A second open shift can exist from before one person's phone and name sign ins were joined: close any that is also forgotten.
       for (const extra of olderOpen) if (Date.now() - Date.parse(asJson(extra.clock_in).at) >= AUTO_CLOSE_MS) await autoClose(sql, extra, context);
-      const jobAddress = await resolveJobAddress(sql, jobId, job);
+      const jobAddress = routeShift ? job.jobAddress : await resolveJobAddress(sql, jobId, job);
       const cached = await cachedPin(sql, jobId, jobAddress);
       const at = new Date().toISOString();
       const loc = { at, ...judge(reading, cached.pin, rules), requestId };
