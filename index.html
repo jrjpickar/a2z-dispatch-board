@@ -293,6 +293,7 @@
   .co-picker-option small{display:block;color:var(--ink-soft);font-size:11px;margin-top:2px}
   .co-picker-group{font:700 9px 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft);margin:6px 2px 2px}
   .co-picker-empty{font-size:12px;color:var(--ink-soft);padding:6px 2px}
+  #comebackParentField[hidden],#jobValueField[hidden],#comebackValueNote[hidden]{display:none}
   .co-picker-hint{margin:8px 2px 0;font-size:12px;color:var(--ink-soft)}
   .co-picker-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 
@@ -2582,9 +2583,21 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
         <span class="label-optional">Contract (Demo) projects come from GHL or Make. Comeback = fix-up visit on a contract job.</span>
       </div>
     </div>
-    <div class="field">
-      <label for="jobValue">Job Value <span class="label-optional">(optional, estimated $ value)</span></label>
+    <div class="field" id="comebackParentField" hidden>
+      <label for="comebackParentSearch">Parent opportunity <span class="req-mark">*</span> <span class="label-optional">(the contract job this comeback is for)</span></label>
+      <div class="co-picker" style="margin-top:0">
+        <input type="search" id="comebackParentSearch" placeholder="Search address, client or job id" autocomplete="off">
+        <div class="co-picker-list" id="comebackParentList"></div>
+        <p class="co-picker-hint" id="comebackParentHint">Pick the parent opportunity.</p>
+      </div>
+    </div>
+    <div class="field" id="jobValueField">
+      <label for="jobValue">Job Value <span class="req-mark">*</span> <span class="label-optional">(required, estimated $ value)</span></label>
       <input type="number" id="jobValue" placeholder="e.g. 2500" min="0" step="1">
+    </div>
+    <div class="field" id="comebackValueNote" hidden>
+      <label>Job Value</label>
+      <p class="co-picker-hint" style="margin:0">Not entered for a Comeback. The value is set to the job cost to date as a negative figure, in GHL too, and updates as costs are added.</p>
     </div>
     <div class="field">
       <label for="paymentTerms">Payment Terms <span class="label-optional">(required)</span></label>
@@ -7082,6 +7095,7 @@ function escapeAttr(v) {
 
 function openSheet() {
   bookingRequestId = null;
+  comebackParentId = ''; document.getElementById('comebackParentSearch').value = ''; setBookJobType('hourly');
   clearClientPick({ keepFields: true });
   // Each new booking starts on the signed-in user; changing it sticks for this booking only.
   delete document.getElementById('assignedUser').dataset.touched;
@@ -7107,12 +7121,37 @@ document.getElementById('closeSheet').addEventListener('click', closeSheetFn);
 document.getElementById('cancelBook').addEventListener('click', closeSheetFn);
 overlay.addEventListener('click', closeSheetFn);
 
+// Comeback: pick the parent opportunity (a contract job on the board). Value is not entered.
+let comebackParentId = '';
+function comebackParentJobs(query) {
+  const q = String(query || '').trim().toLowerCase();
+  return (dashboardData.jobs || []).filter(j => j.id && !isHourlyJob(j) && !isComebackJob(j) && j.sourceType !== 'change_order')
+    .filter(j => !q || [j.name, getClientName(j), j.id].some(v => String(v || '').toLowerCase().includes(q)))
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))).slice(0, 60);
+}
+function renderComebackParentPicker() {
+  const jobs = comebackParentJobs(document.getElementById('comebackParentSearch').value);
+  document.getElementById('comebackParentList').innerHTML = jobs.map(j => `<button type="button" class="co-picker-option${j.id === comebackParentId ? ' selected' : ''}" data-parent-id="${escapeAttr(j.id)}">${escapeAttr(j.name || 'Job')}<small>${escapeAttr(getClientName(j) || 'No client')} · ${escapeAttr(String(j.id).slice(-8))}</small></button>`).join('')
+    || '<div class="co-picker-empty">No matching contract jobs on the board.</div>';
+  const parent = coBoardJob(comebackParentId);
+  document.getElementById('comebackParentHint').textContent = parent ? `Parent: ${parent.name || parent.id}` : 'Pick the parent opportunity.';
+}
+document.getElementById('comebackParentSearch').addEventListener('input', renderComebackParentPicker);
+document.getElementById('comebackParentList').addEventListener('click', event => {
+  const opt = event.target.closest('[data-parent-id]'); if (!opt) return;
+  comebackParentId = opt.dataset.parentId; renderComebackParentPicker();
+});
+function setBookJobType(type) {
+  jobType = type;
+  document.querySelectorAll('#jobTypeToggle .segmented-option').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+  const comeback = type === 'comeback';
+  document.getElementById('comebackParentField').hidden = !comeback;
+  document.getElementById('jobValueField').hidden = comeback;
+  document.getElementById('comebackValueNote').hidden = !comeback;
+  if (comeback) renderComebackParentPicker(); else comebackParentId = '';
+}
 document.querySelectorAll('#jobTypeToggle .segmented-option').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('#jobTypeToggle .segmented-option').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    jobType = btn.dataset.type;
-  });
+  btn.addEventListener('click', () => setBookJobType(btn.dataset.type));
 });
 
 document.getElementById('addContainerToggle').addEventListener('change', event => {
@@ -7152,6 +7191,7 @@ function bookingAddressKey(address) {
 document.getElementById('submitBook').addEventListener('click', async () => {
   if (jobType !== 'hourly' && jobType !== 'comeback') { showToast('Contract projects must be created in GHL or Make.', true); return; }
   const isComebackBooking = jobType === 'comeback';
+  if (isComebackBooking && !comebackParentId) { showToast('Pick the parent opportunity for this comeback.', true); document.getElementById('comebackParentSearch').focus(); return; }
   const reportDateVal = document.getElementById('jobDate').value;
   const jobEndDateVal = document.getElementById('jobEndDate').value;
 
@@ -7165,7 +7205,7 @@ document.getElementById('submitBook').addEventListener('click', async () => {
     jobType: jobType,
     paymentTerms: document.getElementById('paymentTerms').value,
     pipelineId: isComebackBooking ? '' : JOB_PIPELINE_IDS[jobType], // server sets the Comebacks pipeline
-    ...(isComebackBooking ? { comeback: true, sourceType: 'comeback' } : {}),
+    ...(isComebackBooking ? { comeback: true, sourceType: 'comeback', comebackOfJobId: comebackParentId, comebackOfJobName: coBoardJob(comebackParentId)?.name || '' } : {}),
     reportDate: reportDateVal,
     reportTime: document.getElementById('jobTime').value,
     nightWork: document.getElementById('jobNightWork').checked,
@@ -7175,7 +7215,7 @@ document.getElementById('submitBook').addEventListener('click', async () => {
     toolsRequired: Array.from(document.querySelectorAll('#toolsGrid input:checked')).map(c => c.value),
     // Sent under the same key GHL uses natively on the Opportunity object,
     // so the Make "Create Opportunity" module can map it straight across.
-    monetaryValue: document.getElementById('jobValue').value === '' ? null : parseFloat(document.getElementById('jobValue').value),
+    monetaryValue: isComebackBooking ? 0 : document.getElementById('jobValue').value === '' ? null : parseFloat(document.getElementById('jobValue').value),
     crewSize: crewSize,
     assignedUserId: document.getElementById('assignedUser').value,
     assignedUserName: document.getElementById('assignedUser').value
@@ -7264,7 +7304,12 @@ document.getElementById('submitBook').addEventListener('click', async () => {
     valueInput.focus();
     return;
   }
-  if (!isComebackBooking && (value === null || value === 0 || value >= 10000)) {
+  if (!isComebackBooking && value === null) {
+    showToast('Job Value is required (only Comebacks skip it).', true);
+    valueInput.focus();
+    return;
+  }
+  if (!isComebackBooking && (value === 0 || value >= 10000)) {
     const warning = value === null
       ? 'No opportunity value was entered.'
       : `This labor job has an opportunity value of ${value.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.`;

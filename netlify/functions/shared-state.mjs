@@ -3,7 +3,7 @@ import { matchWorker } from '../../lib/crew-text.mjs';
 import { db, ensureSchema } from './db.mjs';
 import { authorizeWrite, readPayload, json, errorResponse, authorizeRead } from '../../lib/http.mjs';
 import { jobRecord, saveState } from '../../lib/store.mjs';
-import { syncJobSchedule, ghl, changeOrderPipelineId } from '../../lib/ghl.mjs';
+import { syncJobSchedule, ghl, changeOrderPipelineId, setOpportunityValue } from '../../lib/ghl.mjs';
 import { linkChangeOrder, unlinkChangeOrder } from '../../lib/change-order.mjs';
 import { sessionFromRequest } from '../../lib/session.mjs';
 import { logActivity } from '../../lib/activity.mjs';
@@ -88,6 +88,13 @@ export default async function handler(request) {
     }
     if (!result.replayed && payload.action === 'save_times') {
       await logScheduleWorkers(sql, session, 'Changed times', { ...result.record, jobAddress: payload.jobAddress || result.record.jobAddress }, result.record.crew || []);
+    }
+    // Comeback: the board value follows the job cost (negative). Push it to the GHL opportunity.
+    // The board already shows the saved figure, so a GHL hiccup is reported, not fatal; the
+    // next cost change sends the current figure again.
+    if (['record_eod', 'add_job_cost', 'remove_job_cost'].includes(payload.action) && result.record?.comeback === true && !result.replayed) {
+      try { result.valueSync = await setOpportunityValue(result.record.jobId, result.record.monetaryValue ?? 0); }
+      catch (error) { console.error('Comeback value sync failed', error); result.valueSync = { ok: false, error: 'Saved on the board. GHL opportunity value did not update; it updates on the next cost change.' }; }
     }
     if (['complete', 'cancel', 'reopen'].includes(payload.action) && !result.replayed) {
       const label = { complete: 'Marked job completed', cancel: 'Marked job cancelled', reopen: 'Reopened job' }[payload.action];
