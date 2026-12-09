@@ -1,5 +1,5 @@
 import { cachedGhlJobs } from '../../lib/feed-cache.mjs';
-import { searchOpportunities, changeOrderPipelineId as configuredChangeOrderPipelineId } from '../../lib/ghl.mjs';
+import { searchOpportunities, changeOrderPipelineId as configuredChangeOrderPipelineId, comebackPipelineId, comebackCompletedStageId } from '../../lib/ghl.mjs';
 import { jobRecord } from '../../lib/store.mjs';
 import { db, ensureSchema } from "./db.mjs";
 import { readDenied } from '../../lib/http.mjs';
@@ -78,15 +78,19 @@ export default async function handler(request) {
       const laborStages = new Set(DEFAULTS.laborStages);
       const demoStages = new Set(DEFAULTS.demoStages);
       // One search per active stage (not every won job ever in the pipeline).
-      const [labor, demo, changeOrders] = await Promise.all([
+      const comebackId = comebackPipelineId();
+      const [labor, demo, changeOrders, comebacks] = await Promise.all([
         Promise.all(DEFAULTS.laborStages.map(stage => searchOpportunities(token, locationId, laborPipelineId, stage))).then(lists => lists.flat()),
         Promise.all(DEFAULTS.demoStages.map(stage => searchOpportunities(token, locationId, demoPipelineId, stage))).then(lists => lists.flat()),
-        searchOpportunities(token, locationId, changeOrderPipelineId)
+        searchOpportunities(token, locationId, changeOrderPipelineId),
+        comebackId ? searchOpportunities(token, locationId, comebackId) : Promise.resolve([])
       ]);
+      const comebackDone = comebackCompletedStageId();
       return dedupe([
         ...labor.filter(job => laborStages.has(job.pipelineStageId)).map(job => dashboardJob(job, "labor")),
         ...demo.filter(job => demoStages.has(job.pipelineStageId)).map(job => dashboardJob(job, "demo")),
-        ...changeOrders.map(job => dashboardJob(job, "change_order"))
+        ...changeOrders.map(job => dashboardJob(job, "change_order")),
+        ...comebacks.filter(job => !comebackDone || job.pipelineStageId !== comebackDone).map(job => dashboardJob(job, "comeback"))
       ]);
     });
 

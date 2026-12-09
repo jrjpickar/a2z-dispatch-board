@@ -271,6 +271,7 @@
     white-space: nowrap;
   }
   .job-type-badge{display:inline-block;margin-top:5px;padding:3px 7px;border-radius:999px;font:700 9px 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase}
+  .job-type-badge.comeback{background:#fde7d6;color:#9a3d10;border:1px solid #f1b88f}
   .job-type-badge.change-order{background:#dceaf7;color:#275c8e;border:1px solid #aac9e4}
   /* Change orders linked to a parent job: a note on the parent row, a "for ..." line on the change order. */
   .co-note{min-width:170px;margin-top:6px;padding:5px 8px;border:1px solid #aac9e4;border-left:3px solid #275c8e;border-radius:var(--radius);background:#eef5fb;font-size:12px;line-height:1.45;color:#23415e}
@@ -1356,6 +1357,7 @@
   body.dark-mode .job-stage-btn.edit:hover{background:#31445a!important;color:#c3e2fb;border-color:#416989}
   body.dark-mode .job-stage-btn.reset{background:#303438!important;color:#d6dade}
   body.dark-mode .crew-chip.empty-slot{color:#bdc2c7;border-color:#737980}
+  body.dark-mode .job-type-badge.comeback{background:#4a2a18;color:#ffc9a3;border-color:#8a5530}
   body.dark-mode .job-type-badge.change-order{background:#263c50;color:#a9d5fa;border-color:#416989}
   body.dark-mode .co-note{background:#1d2a36;border-color:#416989;color:#c9def0}
   body.dark-mode .co-note-label,body.dark-mode .co-parent-note,body.dark-mode .co-note-link{color:#a9d5fa}
@@ -2576,7 +2578,8 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
       <label>Job Type</label>
       <div class="segmented" id="jobTypeToggle">
         <button type="button" class="segmented-option active" data-type="hourly">Hourly (Labor)</button>
-        <span class="label-optional">Contract (Demo) projects come from GHL or Make.</span>
+        <button type="button" class="segmented-option" data-type="comeback" title="A fix-up visit on a contract job. Lists with contract work, tagged Comeback.">Comeback</button>
+        <span class="label-optional">Contract (Demo) projects come from GHL or Make. Comeback = fix-up visit on a contract job.</span>
       </div>
     </div>
     <div class="field">
@@ -4666,9 +4669,10 @@ function renderJobsTable(allJobs) {
 
     const ghlLink = getGhlOpportunityLink(j);
     const coParent = getChangeOrderParent(j);
-    const changeOrderBadge = (j.sourceType === 'change_order' || coParent)
+    const comebackBadge = isComebackJob(j) ? '<br><span class="job-type-badge comeback">Comeback</span>' : '';
+    const changeOrderBadge = comebackBadge + ((j.sourceType === 'change_order' || coParent)
       ? '<br><span class="job-type-badge change-order">Change Order</span>' + (coParent ? `<span class="co-parent-note">for ${coParent.onBoard ? `<button type="button" class="co-note-link" data-goto-job="${escapeAttr(coParent.id)}">${escapeAttr(coParent.name)}</button>` : escapeAttr(coParent.name)}</span>` : '')
-      : '';
+      : '');
     const coNote = buildChangeOrderNote(j);
     const jobIdCell = ghlLink
       ? `<a class="job-id" href="${ghlLink}" target="_blank" rel="noopener" title="Open in GHL">${(j.id || '').slice(-8)}</a>${changeOrderBadge}`
@@ -7040,9 +7044,14 @@ const WON_STAGE_IDS = {
   contract: "bb901617-1ec6-4f3c-8c77-27ccafb96404"
 };
 function needsProjectConfiguration(job) {
-  return !isHourlyJob(job) && !getSharedState(job)?.projectConfiguredAt;
+  return !isHourlyJob(job) && !isComebackJob(job) && !getSharedState(job)?.projectConfiguredAt;
+}
+// Comebacks (fix-up visits on contract jobs) sit with contract work and wear a Comeback tag.
+function isComebackJob(job) {
+  return !!job && (job.sourceType === 'comeback' || job.jobType === 'comeback' || job.comeback === true || (typeof getSharedState === 'function' && getSharedState(job)?.comeback === true));
 }
 function isHourlyJob(job) {
+  if (isComebackJob(job)) return false;
   if (job && (job.sourceType === 'change_order' || job.sourceType === 'demo' || job.jobType === 'contract' || job.pipelineId === JOB_PIPELINE_IDS.contract)) return false;
   if (job && job.pipelineStageId === WON_STAGE_IDS.contract) return false;
   return true; // default true (hourly); matches WON_STAGE_IDS.hourly and any unrecognized stage
@@ -7141,7 +7150,8 @@ function bookingAddressKey(address) {
   return words[0] + ' ' + (words.slice(1).find(w => !BOOK_DIRS.has(w)) || '');
 }
 document.getElementById('submitBook').addEventListener('click', async () => {
-  if (jobType !== 'hourly') { showToast('Contract projects must be created in GHL or Make.', true); return; }
+  if (jobType !== 'hourly' && jobType !== 'comeback') { showToast('Contract projects must be created in GHL or Make.', true); return; }
+  const isComebackBooking = jobType === 'comeback';
   const reportDateVal = document.getElementById('jobDate').value;
   const jobEndDateVal = document.getElementById('jobEndDate').value;
 
@@ -7154,7 +7164,8 @@ document.getElementById('submitBook').addEventListener('click', async () => {
     jobAddress: document.getElementById('jobAddress').value.trim(),
     jobType: jobType,
     paymentTerms: document.getElementById('paymentTerms').value,
-    pipelineId: JOB_PIPELINE_IDS[jobType],
+    pipelineId: isComebackBooking ? '' : JOB_PIPELINE_IDS[jobType], // server sets the Comebacks pipeline
+    ...(isComebackBooking ? { comeback: true, sourceType: 'comeback' } : {}),
     reportDate: reportDateVal,
     reportTime: document.getElementById('jobTime').value,
     nightWork: document.getElementById('jobNightWork').checked,
@@ -7253,7 +7264,7 @@ document.getElementById('submitBook').addEventListener('click', async () => {
     valueInput.focus();
     return;
   }
-  if (value === null || value === 0 || value >= 10000) {
+  if (!isComebackBooking && (value === null || value === 0 || value >= 10000)) {
     const warning = value === null
       ? 'No opportunity value was entered.'
       : `This labor job has an opportunity value of ${value.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}.`;
@@ -7325,7 +7336,7 @@ document.getElementById('submitBook').addEventListener('click', async () => {
         const addonPayload = {
           action: 'create_addon', bookingMode: 'job_addon', sourceOpportunityId: newJobId,
           opportunityId: newJobId, jobId: newJobId, sourcePipelineId: payload.pipelineId,
-          sourceType: payload.jobType === 'contract' ? 'demo' : 'labor', jobType: payload.jobType, status: 'requested', active: true,
+          sourceType: payload.jobType === 'contract' ? 'demo' : payload.jobType === 'comeback' ? 'comeback' : 'labor', jobType: payload.jobType, status: 'requested', active: true,
           clientName: payload.clientName, clientPhone: payload.clientPhone, jobAddress: payload.jobAddress,
           reportDate: payload.reportDate, reportTime: payload.reportTime,
           reportEndDate: payload.reportEndDate, reportEndTime: payload.reportEndTime,
@@ -7486,7 +7497,8 @@ function eodDoneRows(day) {
       id: r.jobId, job, done: true,
       name: (job && job.name) || r.closedJobName || r.jobAddress || r.changeOrderName || '',
       client: (job && getClientCompany(job)) || r.closedClientName || r.clientName || '',
-      contract: job ? !isHourlyJob(job) : r.jobType === 'contract',
+      contract: job ? !isHourlyJob(job) : r.jobType === 'contract' || r.jobType === 'comeback',
+      comeback: job ? isComebackJob(job) : r.jobType === 'comeback',
       sheets: Array.isArray(r.eodLog?.[day]) ? r.eodLog[day] : [],
       status: closed ? (/cancel/.test(r.status || '') ? 'Cancelled' : 'Completed') : 'Open'
     });
@@ -7540,7 +7552,7 @@ function renderEodDoneView() {
     const status = r.status !== 'Open' ? `<span class="eod-status closed">${r.status}</span>` : r.done ? `<span class="eod-status done">EOD done</span>` : `<span class="eod-status waiting">Needs EOD</span>`;
     return `<tr data-eod-row="${escapeAttr(r.id)}">
       <td data-label="Job"><div class="eod-job-name">${escapeAttr(r.name || 'N/A')}</div><div class="eod-job-client">${escapeAttr(r.client || '')}</div>
-        <a class="job-id" href="${link}" target="_blank" rel="noopener" title="Open in GHL">${escapeAttr(String(r.id).slice(-8))}</a>${r.contract ? ' <span class="job-type-badge" style="background:var(--gold-tint-soft);color:var(--ink)">Contract</span>' : ''}</td>
+        <a class="job-id" href="${link}" target="_blank" rel="noopener" title="Open in GHL">${escapeAttr(String(r.id).slice(-8))}</a>${r.comeback ? ' <span class="job-type-badge comeback">Comeback</span>' : r.contract ? ' <span class="job-type-badge" style="background:var(--gold-tint-soft);color:var(--ink)">Contract</span>' : ''}</td>
       <td data-label="Shift">${shift}</td>
       <td data-label="EOD sent">${r.done ? cell(r, s => `<span class="mono">${escapeAttr(fmtAt(s.submittedAt))}</span>${s.submittedBy ? `<div class="eod-muted">by ${escapeAttr(s.submittedBy)}</div>` : ''}`, '<span class="mono">Sent</span>') : '<span class="eod-muted">Not yet</span>'}</td>
       <td data-label="Crew hours">${r.done ? cell(r, s => crewHtml(s.crew || []), noDetails) : (r.crewNow.length ? `<div class="eod-muted">On the job: ${escapeAttr(r.crewNow.join(', '))}</div>` : '<span class="eod-muted">No crew</span>')}</td>
