@@ -204,3 +204,8 @@
   from = "/api/field-request"
   to = "/.netlify/functions/field-request"
   status = 200
+
+[[redirects]]
+  from = "/api/attendance"
+  to = "/.netlify/functions/attendance"
+  status = 200

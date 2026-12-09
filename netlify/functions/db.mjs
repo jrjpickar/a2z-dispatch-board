@@ -164,6 +164,32 @@ async function createSchema(sql) {
   await sql`create table if not exists dispatch_settings (
     key text primary key, value jsonb not null, updated_by text not null default '', updated_at timestamptz not null default now()
   )`;
+  // Attendance strikes: one row per tardy / call off / no-show. Rows are never deleted
+  // (a mistake is voided), so each employee keeps their full history past the 90 day reset.
+  await sql`create table if not exists attendance_events (
+    id bigserial primary key, worker_key text not null, worker_name text not null default '', worker_phone text not null default '',
+    event_type text not null, event_date date not null, note text not null default '',
+    created_by text not null default '', created_at timestamptz not null default now(),
+    voided_at timestamptz, voided_by text not null default ''
+  )`;
+  // Automatic events (lib/attendance-auto.mjs). auto_key is unique even once voided, so an excused
+  // or reclassified event is never logged again by the next sweep.
+  await sql`alter table attendance_events add column if not exists source text not null default 'manual'`;
+  await sql`alter table attendance_events add column if not exists auto_key text`;
+  await sql`alter table attendance_events add column if not exists job_id text not null default ''`;
+  await sql`alter table attendance_events add column if not exists job_name text not null default ''`;
+  await sql`alter table attendance_events add column if not exists detail text not null default ''`;
+  await sql`alter table attendance_events add column if not exists original_type text`;
+  await sql`alter table attendance_events add column if not exists void_reason text not null default ''`;
+  await sql`create unique index if not exists attendance_events_auto_key on attendance_events (auto_key) where auto_key is not null`;
+  // Notes dispatch keeps on an employee (Admin > Employee stats). Deleting one hides it; the row stays.
+  await sql`create table if not exists attendance_notes (
+    id bigserial primary key, worker_key text not null, worker_name text not null default '', worker_phone text not null default '',
+    note text not null, created_by text not null default '', created_at timestamptz not null default now(),
+    deleted_at timestamptz, deleted_by text not null default ''
+  )`;
+  await sql`create index if not exists attendance_notes_worker_idx on attendance_notes (worker_key, created_at desc)`;
+  await sql`create index if not exists attendance_events_worker_idx on attendance_events (worker_key, event_date desc)`;
   await sql`alter table dispatch_effects add column if not exists payload jsonb`;
   // Held sends (undo window on Completed/Cancelled): status 'scheduled' until due_at, or 'cancelled' by Undo.
   await sql`alter table dispatch_effects add column if not exists due_at timestamptz`;

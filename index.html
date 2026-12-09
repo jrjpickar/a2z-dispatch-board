@@ -1804,6 +1804,22 @@
   /* ---------- Admin page: customizable panel grid (shared layout, senior admins edit) ---------- */
   :root { --chart-1: #e8622c; --chart-ok: #2f74c0; --chart-bad: #c0392b; --chart-grid: #e6e6e3; --chart-axis: #6b6d70; }
   /* Schedule text tracker (Admin) */
+  .at-badge { display: inline-block; min-width: 54px; text-align: center; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; background: rgba(46,160,67,.18); color: #2ea043; }
+  .at-badge.warning { background: rgba(210,153,34,.2); color: #d29922; }
+  .at-badge.limit { background: rgba(248,81,73,.2); color: #f85149; }
+  .at-src { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: rgba(56,139,253,.18); color: #58a6ff; }
+  .at-src.manual { background: rgba(127,127,127,.2); color: inherit; }
+  .at-detail { flex: 1; opacity: .75; }
+  .at-notes { border-top: 1px solid rgba(127,127,127,.25); margin-top: 6px; padding-top: 6px; }
+  .at-notes h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+  .at-note-form { display: flex; gap: 8px; align-items: flex-start; padding-top: 4px; }
+  .at-note-form textarea { flex: 1; min-height: 40px; }
+  .at-history td { background: rgba(127,127,127,.07); }
+  .at-history ul { list-style: none; margin: 0; padding: 4px 0; }
+  .at-history li { display: flex; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
+  .at-history li.old { opacity: .55; }
+  .at-manual > summary { cursor: pointer; padding: 10px 14px; font-size: 13px; }
+  .at-sandbox, .at-log { border-bottom: 1px solid rgba(127,127,127,.25); }
   .tt-summary { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px 0; }
   .tt-stat { flex: 1 1 110px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; background: var(--card); }
   .tt-stat b { display: block; font-family: 'IBM Plex Mono', monospace; font-size: 20px; line-height: 1.1; }
@@ -2379,6 +2395,40 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
         <button type="button" data-tt-filter="problems" aria-pressed="false">Needs attention</button><button type="button" data-tt-filter="pending" aria-pressed="false">Waiting</button><button type="button" data-tt-filter="sent" aria-pressed="false">Sent</button><button type="button" data-tt-filter="acked" aria-pressed="false">Acknowledged</button><button type="button" data-tt-filter="all" aria-pressed="true">All</button>
       </div>
       <div class="admin-list-scroll tt-list" id="ttList"><p class="load-state">Loading...</p></div>
+    </div>
+    <div class="panel" data-panel="attendance">
+      <div class="panel-head"><h2>Employee stats: attendance strikes</h2><div class="logistics-toolbar"><span class="mono" id="atCount"></span><button type="button" class="job-stage-btn edit" id="atSandboxBtn" hidden aria-pressed="false">Sandbox</button><button type="button" class="job-stage-btn edit" id="atRunAuto">Check the clock now</button><button type="button" class="job-stage-btn edit" id="atRefresh">Refresh</button></div></div>
+      <div class="logistics-note" id="atRulesNote">Loading rules...</div>
+      <div class="logistics-note">Automatic: tardies and no-shows come from the Time Clock (field app clock in) against each worker's start time. Open a name's History to excuse or change anything.</div>
+      <div class="senior-form at-sandbox" id="atSandbox" hidden>
+        <p class="ct-help"><b>Sandbox.</b> Change a rule and every employee below is recounted on their real history. Nothing is saved until you press Save rules.</p>
+        <div class="jc-rate-grid">
+          <label>Tardies for 1st strike<input type="number" id="atTardiesFirst" min="1" max="20" step="1"></label>
+          <label>Strikes per extra tardy<input type="number" id="atTardyExtra" min="0" max="10" step="1"></label>
+          <label>Call off strikes<input type="number" id="atCallOff" min="0" max="10" step="1"></label>
+          <label>No-show strikes<input type="number" id="atNoShow" min="0" max="10" step="1"></label>
+          <label>Strike limit<input type="number" id="atLimit" min="1" max="20" step="1"></label>
+          <label>Reset after (days)<input type="number" id="atWindow" min="1" max="730" step="1"></label>
+          <label>Reset style<select id="atMode"><option value="rolling">Rolling (each event expires after the days)</option><option value="cycle">Fixed periods from a start date</option></select></label>
+          <label>Period start<input type="date" id="atCycleStart"></label>
+          <label>Automatic tracking<select id="atAuto"><option value="true">On: tardies and no-shows from the clock</option><option value="false">Off: log by hand only</option></select></label>
+          <label>On time grace (min)<input type="number" id="atGrace" min="0" max="120" step="1"></label>
+          <label>No-show after (min)<input type="number" id="atNoShowAfter" min="15" max="480" step="5"></label>
+        </div>
+        <div class="senior-save"><span class="senior-updated" id="atSandboxState"></span><button type="button" class="btn-ghost" id="atSandboxReset">Back to saved</button><button type="button" class="btn-primary" id="atSaveRules">Save rules</button></div>
+      </div>
+      <details class="senior-form at-log at-manual">
+        <summary><b>Manual override</b>: add an event by hand (call offs, or anything the Time Clock missed)</summary>
+        <div class="jc-rate-grid">
+          <label>Employee<select id="atWorker"><option value="">Pick an employee</option></select></label>
+          <label>What happened<select id="atType"><option value="tardy">Tardy</option><option value="call_off">Call off</option><option value="no_show">No-show</option></select></label>
+          <label>Date<input type="date" id="atDate"></label>
+          <label>Note (optional)<input type="text" id="atNote" maxlength="300"></label>
+        </div>
+        <div class="senior-save"><button type="button" class="btn-ghost" id="atAddNote" title="Saves the Note box as a note on this employee, no strike">Save as employee note</button><button type="button" class="btn-primary" id="atAdd">Log it</button></div>
+      </details>
+      <div class="admin-search"><input type="search" id="atSearch" placeholder="Search employees..." autocomplete="off"></div>
+      <div class="jobs-table-wrap"><table class="logistics-table"><thead><tr><th>Employee</th><th>Strikes</th><th>Tardy</th><th>Call off</th><th>No-show</th><th>Strikes clear</th><th></th></tr></thead><tbody id="atList"><tr><td colspan="7" class="load-state">Loading...</td></tr></tbody></table></div>
     </div>
     <div class="panel" data-panel="settings">
       <div class="panel-head"><h2>Settings</h2></div>
@@ -11126,7 +11176,7 @@ document.getElementById('adminUserList').addEventListener('click', async e => {
    and choose whether other admins see each panel. Panels float up to fill space
    above them (like a GHL dashboard). Collapsing a panel is per browser. */
 const DASH_DEFAULT_ALL = new Set(['admins', 'people', 'laborers', 'chartJobs', 'chartCrew', 'fieldApp', 'pending']);
-const DASH_DEFAULT_W = { fieldApp: 12 };
+const DASH_DEFAULT_W = { fieldApp: 12, attendance: 12 };
 const DASH_WIDTHS = [3, 4, 6, 8, 9, 12];
 const DASH_COLLAPSE_KEY = 'a2z.adminDash.collapsed';
 const DASH_ROW = 8, DASH_GAP = 16; // grid row unit and the gap under each panel, px
@@ -11144,7 +11194,8 @@ function dashCanSee(id) {
   if (!dashLayout) return DASH_DEFAULT_ALL.has(id);
   return dashLayout.panels.some(p => p.id === id); // the server only sends admins what they may see
 }
-function dashCollapsed() { try { return new Set(JSON.parse(localStorage.getItem(DASH_COLLAPSE_KEY) || '[]')); } catch { return new Set(); } }
+// Employee stats starts folded up (a dropdown in the Admin page); a saved choice on this browser wins.
+function dashCollapsed() { try { const raw = localStorage.getItem(DASH_COLLAPSE_KEY); return new Set(raw === null ? ['attendance'] : JSON.parse(raw)); } catch { return new Set(['attendance']); } }
 function dashSaveCollapsed(set) { try { localStorage.setItem(DASH_COLLAPSE_KEY, JSON.stringify([...set])); } catch {} }
 async function dashApi(body, view) {
   const url = '/api/admin-dashboard' + (view ? '?view=' + view : '');
@@ -11315,7 +11366,9 @@ dashGrid().addEventListener('click', e => {
   const collapse = e.target.closest('.dash-collapse');
   if (collapse && !dashDraft) {
     const id = collapse.closest('.panel').dataset.panel, set = dashCollapsed();
-    set.has(id) ? set.delete(id) : set.add(id); dashSaveCollapsed(set); applyDashLayout(); return;
+    set.has(id) ? set.delete(id) : set.add(id); dashSaveCollapsed(set); applyDashLayout();
+    if (id === 'attendance' && !set.has(id) && (atStale || !atData)) loadAttendance(true);
+    return;
   }
   const b = e.target.closest('button[data-dash]'); if (!b || !dashDraft) return;
   const id = b.closest('.panel').dataset.panel, item = dashItem(id); if (!item) return;
@@ -11757,12 +11810,155 @@ async function loadSeniorTools() {
     see('problems') && seniorApi('problems').then(renderProblems).catch(e => { document.getElementById('problemList').innerHTML = `<li class="load-state">${sessionEsc(e.message)}</li>`; }),
     see('pending') && seniorApi('pending').then(renderPending).catch(e => { document.getElementById('pendingList').innerHTML = `<li class="load-state">${sessionEsc(e.message)}</li>`; }),
     see('textTracker') && loadTextTracker(),
+    see('attendance') && loadAttendance(),
     see('activity') && seniorApi('activity').then(d => renderActivity(d.activity || [])).catch(e => { document.getElementById('activityList').innerHTML = `<li class="load-state">${sessionEsc(e.message)}</li>`; }),
     see('history') && seniorApi('history').then(d => { seniorSends = d.sends || []; seniorWebhookRuns = d.runs || []; renderHistory(); }).catch(e => { document.getElementById('historyList').innerHTML = `<p class="load-state">${sessionEsc(e.message)}</p>`; }),
     currentSession.isSenior && seniorApi('settings').then(renderSettings).catch(e => showToast(e.message, true))
   ].filter(Boolean);
   await Promise.all(jobs);
 }
+/* ---------- Admin > Employee stats: attendance strikes (GET/POST /api/attendance) ---------- */
+let atData = null, atOpen = new Set(), atSandboxOn = false;
+const atDrafts = {}; // unsent note text per employee survives a redraw
+const AT_FIELDS = { tardiesForFirstStrike: 'atTardiesFirst', strikesPerExtraTardy: 'atTardyExtra', callOff: 'atCallOff', noShow: 'atNoShow', limit: 'atLimit', windowDays: 'atWindow', mode: 'atMode', cycleStart: 'atCycleStart', autoEnabled: 'atAuto', graceMinutes: 'atGrace', noShowAfterMinutes: 'atNoShowAfter' };
+const AT_LABEL = { tardy: 'Tardy', call_off: 'Call off', no_show: 'No-show' };
+async function atApi(body) {
+  const res = await fetchWithTimeout('/api/attendance', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { Accept: 'application/json' } }, 25000);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+const atDay = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString([], { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }) : '';
+function atRulesText(r) {
+  const tardy = r.tardiesForFirstStrike === 1 ? `Tardy = ${r.strikesPerExtraTardy} strike each` : `Tardies: 1 strike at tardy ${r.tardiesForFirstStrike}, then ${r.strikesPerExtraTardy} per tardy after`;
+  return `${tardy}. Call off = ${r.callOff}. No-show = ${r.noShow}. Limit ${r.limit} strikes. Strikes clear after ${r.windowDays} days (${r.mode === 'cycle' ? 'fixed periods' : 'rolling'}); history stays. ${r.autoEnabled ? `Tracked automatically: tardy after ${r.graceMinutes} min grace, no-show after ${r.noShowAfterMinutes} min.` : 'Automatic tracking is off.'}`;
+}
+function atRulesFromForm() {
+  const v = id => document.getElementById(id).value;
+  return { tardiesForFirstStrike: +v('atTardiesFirst'), strikesPerExtraTardy: +v('atTardyExtra'), callOff: +v('atCallOff'), noShow: +v('atNoShow'), limit: +v('atLimit'), windowDays: +v('atWindow'), mode: v('atMode'), cycleStart: v('atCycleStart'), autoEnabled: v('atAuto') === 'true', graceMinutes: +v('atGrace'), noShowAfterMinutes: +v('atNoShowAfter') };
+}
+function atFillForm(r) { for (const [k, id] of Object.entries(AT_FIELDS)) document.getElementById(id).value = r[k] ?? ''; }
+const atAgo = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return !iso || isNaN(m) ? 'not yet' : m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+function renderAttendance() {
+  const body = document.getElementById('atList'); if (!body || !atData) return;
+  const q = document.getElementById('atSearch').value.trim().toLowerCase();
+  const rows = atData.employees.filter(e => !q || e.name.toLowerCase().includes(q));
+  document.getElementById('atCount').textContent = `${atData.employees.length} WITH EVENTS`;
+  document.getElementById('atRulesNote').textContent = atRulesText(atData.rules) + (atSandboxOn ? ' (Sandbox preview, not saved.)' : '') + (atData.rules.autoEnabled ? ` Last clock check: ${atAgo(atData.lastCheck)}.` : '');
+  const canVoid = true;
+  body.innerHTML = rows.length ? rows.map(e => {
+    const open = atOpen.has(e.key);
+    const main = `<tr><td data-label="Employee">${sessionEsc(e.name)}<small class="mono"> ${sessionEsc(e.phone || '')}</small>${(e.notes || []).length ? `<span class="at-src manual" title="Notes on file">${e.notes.length} note${e.notes.length === 1 ? '' : 's'}</span>` : ''}</td>`
+      + `<td data-label="Strikes"><span class="at-badge ${e.status}">${e.strikes} / ${atData.rules.limit}</span></td>`
+      + `<td data-label="Tardy">${e.counts.tardy}</td><td data-label="Call off">${e.counts.call_off}</td><td data-label="No-show">${e.counts.no_show}</td>`
+      + `<td data-label="Strikes clear">${e.strikes && e.resetsOn ? atDay(e.resetsOn) : '-'}</td>`
+      + `<td><button type="button" class="job-stage-btn edit at-toggle" data-key="${sessionEsc(e.key)}">${open ? 'Hide' : 'Details'} (${e.events.length})</button></td></tr>`;
+    if (!open) return main;
+    const items = e.events.map(ev => {
+      const src = ev.source === 'auto' ? '<span class="at-src">Auto</span>' : '<span class="at-src manual">Manual</span>';
+      const changed = ev.originalType ? `<small>(was ${AT_LABEL[ev.originalType]})</small>` : '';
+      const tools = ev.counts && !atSandboxOn ? `<select class="at-type" data-id="${sessionEsc(ev.id)}" aria-label="Change type">${Object.entries(AT_LABEL).map(([k, l]) => `<option value="${k}"${k === ev.type ? ' selected' : ''}>${l}</option>`).join('')}</select>` : '';
+      return `<li class="${ev.counts ? '' : 'old'}"><b>${AT_LABEL[ev.type]}</b> ${changed}${src}<span>${atDay(ev.date)}</span><span>${ev.counts ? `+${ev.strikes} strike${ev.strikes === 1 ? '' : 's'}` : 'before the reset (history)'}</span>`
+        + `<span class="at-detail">${sessionEsc([ev.detail, ev.jobName, ev.note].filter(Boolean).join(' · '))}</span>${tools}`
+        + `${!atSandboxOn ? `<button type="button" class="job-stage-btn cancel at-void" data-id="${sessionEsc(ev.id)}">Excuse</button>` : ''}</li>`;
+    }).join('');
+    const notes = (e.notes || []).map(n => `<li class="at-note"><span class="at-detail">${sessionEsc(n.note)}</span><small>${sessionEsc(n.by || '')} · ${sessionEsc(seniorWhen(n.at))}</small><button type="button" class="job-stage-btn cancel at-note-del" data-id="${sessionEsc(n.id)}">Delete</button></li>`).join('');
+    const noteBox = `<div class="at-notes"><h4>Notes</h4><ul>${notes || '<li class="at-note"><span class="at-detail">No notes yet.</span></li>'}</ul>`
+      + (atSandboxOn ? '' : `<div class="at-note-form"><textarea class="at-note-text" rows="2" maxlength="1000" placeholder="Add a note about ${sessionEsc(e.name)}..." data-key="${sessionEsc(e.key)}">${sessionEsc(atDrafts[e.key] || '')}</textarea><button type="button" class="btn-primary at-note-add" data-key="${sessionEsc(e.key)}" data-name="${sessionEsc(e.name)}" data-phone="${sessionEsc(e.phone || '')}">Add note</button></div>`) + '</div>';
+    return main + `<tr class="at-history"><td colspan="7"><ul>${items || '<li class="old">No attendance events.</li>'}</ul>${noteBox}</td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="load-state">${atData.employees.length ? 'No one matches.' : 'No attendance events logged yet.'}</td></tr>`;
+}
+function atFillWorkers() {
+  const sel = document.getElementById('atWorker'); if (!sel) return;
+  const keep = sel.value;
+  const workers = (typeof adminBoardWorkers === 'function' ? adminBoardWorkers() : []).filter(w => w.id || w.phone);
+  sel.innerHTML = '<option value="">Pick an employee</option>' + workers.map(w => `<option value="${sessionEsc(JSON.stringify({ contactId: w.id || '', phone: w.phone || '', name: w.name }))}">${sessionEsc(w.name)}</option>`).join('');
+  if (keep) sel.value = keep;
+}
+let atStale = false;
+// Skips the read while the dropdown is folded (most Admin visits); opening it, or Refresh, loads it.
+async function loadAttendance(force) {
+  if (!force && typeof dashCollapsed === 'function' && dashCollapsed().has('attendance')) { atStale = true; return; }
+  atStale = false;
+  try {
+    atData = await atApi();
+    document.getElementById('atSandboxBtn').hidden = !atData.senior;
+    if (!atSandboxOn) atFillForm(atData.rules);
+    if (!document.getElementById('atDate').value) document.getElementById('atDate').value = atData.today;
+    atFillWorkers(); renderAttendance();
+  } catch (e) { document.getElementById('atList').innerHTML = `<tr><td colspan="7" class="load-state">${sessionEsc(e.message)}</td></tr>`; }
+}
+let atPreviewTimer = 0;
+function atPreview() {
+  clearTimeout(atPreviewTimer);
+  atPreviewTimer = setTimeout(async () => {
+    try { const d = await atApi({ action: 'preview', rules: atRulesFromForm() }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); document.getElementById('atSandboxState').textContent = 'Previewing'; }
+    catch (e) { document.getElementById('atSandboxState').textContent = e.message; }
+  }, 250);
+}
+document.getElementById('atSandboxBtn').addEventListener('click', () => {
+  atSandboxOn = !atSandboxOn;
+  document.getElementById('atSandbox').hidden = !atSandboxOn;
+  document.getElementById('atSandboxBtn').setAttribute('aria-pressed', String(atSandboxOn));
+  if (atSandboxOn) atFillForm(atData.rules); else loadAttendance();
+});
+document.getElementById('atSandbox').addEventListener('input', atPreview);
+document.getElementById('atSandboxReset').addEventListener('click', () => loadAttendance().then(() => { atFillForm(atData.rules); document.getElementById('atSandboxState').textContent = ''; }));
+document.getElementById('atSaveRules').addEventListener('click', async e => {
+  const btn = e.currentTarget; btn.disabled = true;
+  try { const d = await atApi({ action: 'save_rules', rules: atRulesFromForm() }); atData = { ...atData, rules: d.rules, employees: d.employees }; atFillForm(d.rules); renderAttendance(); document.getElementById('atSandboxState').textContent = 'Saved'; showToast('Attendance rules saved.'); }
+  catch (err) { showToast(err.message, true); } finally { btn.disabled = false; }
+});
+document.getElementById('atRefresh').addEventListener('click', loadAttendance);
+document.getElementById('atRunAuto').addEventListener('click', async e => {
+  const btn = e.currentTarget; btn.disabled = true;
+  try { const d = await atApi({ action: 'run_auto' }); atData = { ...atData, rules: d.rules, employees: d.employees, lastCheck: d.lastCheck }; renderAttendance(); showToast(d.auto?.skipped ? 'Automatic tracking is off.' : d.auto?.added ? `Logged ${d.auto.added} new.` : 'Checked. Nothing new.'); }
+  catch (err) { showToast(err.message, true); } finally { btn.disabled = false; }
+});
+document.getElementById('atList').addEventListener('change', async e => {
+  const sel = e.target.closest('.at-type'); if (!sel) return;
+  try { const d = await atApi({ action: 'change_type', id: sel.dataset.id, type: sel.value }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Changed.'); }
+  catch (err) { showToast(err.message, true); renderAttendance(); }
+});
+document.getElementById('atSearch').addEventListener('input', renderAttendance);
+document.getElementById('atAddNote').addEventListener('click', async e => {
+  const btn = e.currentTarget, who = document.getElementById('atWorker').value, note = document.getElementById('atNote').value.trim();
+  if (!who) { showToast('Pick an employee.', true); return; }
+  if (!note) { showToast('Type the note first.', true); return; }
+  if (atSandboxOn) { showToast('Close the Sandbox to save real notes.', true); return; }
+  btn.disabled = true;
+  try { const d = await atApi({ action: 'add_note', worker: JSON.parse(who), note }); atData = { ...atData, rules: d.rules, employees: d.employees }; document.getElementById('atNote').value = ''; renderAttendance(); showToast('Note added.'); }
+  catch (err) { showToast(err.message, true); } finally { btn.disabled = false; }
+});
+document.getElementById('atAdd').addEventListener('click', async e => {
+  const btn = e.currentTarget, who = document.getElementById('atWorker').value;
+  if (!who) { showToast('Pick an employee.', true); return; }
+  if (atSandboxOn) { showToast('Close the Sandbox to log real events.', true); return; }
+  btn.disabled = true;
+  try {
+    const d = await atApi({ action: 'add_event', worker: JSON.parse(who), type: document.getElementById('atType').value, date: document.getElementById('atDate').value, note: document.getElementById('atNote').value });
+    atData = { ...atData, rules: d.rules, employees: d.employees }; document.getElementById('atNote').value = ''; renderAttendance(); showToast('Logged.');
+  } catch (err) { showToast(err.message, true); } finally { btn.disabled = false; }
+});
+document.getElementById('atList').addEventListener('input', e => { const t = e.target.closest('.at-note-text'); if (t) atDrafts[t.dataset.key] = t.value; });
+document.getElementById('atList').addEventListener('click', async e => {
+  const del = e.target.closest('.at-note-del');
+  if (del) { if (!confirm('Delete this note?')) return; del.disabled = true;
+    try { const d = await atApi({ action: 'delete_note', id: del.dataset.id }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Note deleted.'); } catch (err) { showToast(err.message, true); del.disabled = false; }
+    return; }
+  const add = e.target.closest('.at-note-add');
+  if (add) { const text = (atDrafts[add.dataset.key] || '').trim(); if (!text) { showToast('Type the note first.', true); return; } add.disabled = true;
+    try { const d = await atApi({ action: 'add_note', key: add.dataset.key, name: add.dataset.name, phone: add.dataset.phone, note: text }); atDrafts[add.dataset.key] = ''; atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Note added.'); } catch (err) { showToast(err.message, true); add.disabled = false; }
+    return; }
+  const tog = e.target.closest('.at-toggle');
+  if (tog) { atOpen.has(tog.dataset.key) ? atOpen.delete(tog.dataset.key) : atOpen.add(tog.dataset.key); renderAttendance(); return; }
+  const v = e.target.closest('.at-void'); if (!v) return;
+  const reason = prompt('Excuse this event so it stops counting. Why? (optional, kept on the record)'); if (reason === null) return;
+  v.disabled = true;
+  try { const d = await atApi({ action: 'void_event', id: v.dataset.id, reason }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Excused.'); }
+  catch (err) { showToast(err.message, true); v.disabled = false; }
+});
+
 document.getElementById('seniorRefresh').addEventListener('click', () => { renderAdminView(true); loadWorkerTemperatures(true); });
 document.getElementById('historySearch').addEventListener('input', renderHistory);
 async function resubmitFromHistory(e) {
