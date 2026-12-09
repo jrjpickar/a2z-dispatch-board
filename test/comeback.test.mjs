@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDispatch, comebackPayload, queueComebackRun } from '../lib/create.mjs';
-import { comebackPipelineId, createComebackOpportunity, setOpportunityValue } from '../lib/ghl.mjs';
+import { comebackPipelineId, createComebackOpportunity, setOpportunityValue, searchCompletedDemoJobs, DEMO_ACTIVE_STAGE_IDS } from '../lib/ghl.mjs';
 import { mutateJob } from '../lib/state.mjs';
 import { jobCostTotal } from '../lib/job-cost.mjs';
 
@@ -148,4 +148,30 @@ test('negative value is written to the GHL opportunity', async () => {
     assert.deepEqual([put.u.includes('/opportunities/opp1234567890abcdef'), put.body], [true, { monetaryValue: -1375 }]);
     await assert.rejects(setOpportunityValue('x', 'abc'), /number/);
   } finally { g.done(); restore(); }
+});
+
+test('completed demo jobs are found by one GHL search, not by paging the pipeline', async () => {
+  process.env.GHL_API_TOKEN = 'x';
+  const calls = []; const real = globalThis.fetch;
+  globalThis.fetch = async url => {
+    calls.push(new URL(String(url)));
+    return new Response(JSON.stringify({ opportunities: [
+      { id: 'done1234567890', name: '9 Elm St', pipelineStageId: 'completedStage', status: 'won', contact: { name: 'Bo Kim' }, monetaryValue: 42000 },
+      { id: 'active123456789', name: '9 Elm Ct', pipelineStageId: DEMO_ACTIVE_STAGE_IDS[0], status: 'won', contact: { name: 'Bo Kim' } },
+      { id: 'lost1234567890', name: '9 Elm Ln', pipelineStageId: 'completedStage', status: 'lost' }
+    ] }));
+  };
+  try {
+    assert.deepEqual(await searchCompletedDemoJobs('9'), []); // too short: no GHL call
+    assert.equal(calls.length, 0);
+    const jobs = await searchCompletedDemoJobs(' elm ');
+    assert.equal(calls.length, 1);
+    assert.deepEqual([calls[0].searchParams.get('q'), calls[0].searchParams.get('pipeline_id'), calls[0].searchParams.get('status'), calls[0].searchParams.has('page')], ['elm', 'd5Ix1SlN3YpZ5gQewZUo', 'all', false]);
+    assert.deepEqual(jobs, [{ id: 'done1234567890', name: '9 Elm St', client: 'Bo Kim', status: 'won', monetaryValue: 42000 }]);
+  } finally { globalThis.fetch = real; restore(); }
+});
+
+test('demo job search endpoint answers GET with a q and refuses other methods', async () => {
+  const { default: handler } = await import('../netlify/functions/demo-job-search.mjs');
+  assert.equal((await handler(new Request('https://x.test/api/demo-job-search', { method: 'POST' }))).status, 405);
 });

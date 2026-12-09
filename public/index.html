@@ -2586,7 +2586,7 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
     <div class="field" id="comebackParentField" hidden>
       <label for="comebackParentSearch">Parent opportunity <span class="req-mark">*</span> <span class="label-optional">(the contract job this comeback is for)</span></label>
       <div class="co-picker" style="margin-top:0">
-        <input type="search" id="comebackParentSearch" placeholder="Search address, client or job id" autocomplete="off">
+        <input type="search" id="comebackParentSearch" placeholder="Search address, client or job id (completed jobs search GHL)" autocomplete="off">
         <div class="co-picker-list" id="comebackParentList"></div>
         <p class="co-picker-hint" id="comebackParentHint">Pick the parent opportunity.</p>
       </div>
@@ -3221,6 +3221,7 @@ const CONFIG = {
   LABOR_ROSTER_URL: "/api/roster?kind=labor",
   CREATE_JOB_URL: "/api/job-action",
   GHL_USERS_URL: "/api/ghl-users",
+  DEMO_JOB_SEARCH_URL: "/api/demo-job-search",
   // Make.com scenario needs to: 1) create the Contact<->Opportunity association,
   // 2) flip the Contact's labor-status custom field from "available" to "booked".
   // Expects POST body: { jobId: "<opportunityId>", contactId: "<contactId>" }
@@ -7095,7 +7096,7 @@ function escapeAttr(v) {
 
 function openSheet() {
   bookingRequestId = null;
-  comebackParentId = ''; document.getElementById('comebackParentSearch').value = ''; setBookJobType('hourly');
+  comebackParentId = ''; comebackParentName = ''; comebackFound = []; comebackSearchState = ''; document.getElementById('comebackParentSearch').value = ''; setBookJobType('hourly');
   clearClientPick({ keepFields: true });
   // Each new booking starts on the signed-in user; changing it sticks for this booking only.
   delete document.getElementById('assignedUser').dataset.touched;
@@ -7121,25 +7122,56 @@ document.getElementById('closeSheet').addEventListener('click', closeSheetFn);
 document.getElementById('cancelBook').addEventListener('click', closeSheetFn);
 overlay.addEventListener('click', closeSheetFn);
 
-// Comeback: pick the parent opportunity (a contract job on the board). Value is not entered.
-let comebackParentId = '';
+// Comeback: pick the parent opportunity. Open contract jobs come from the board; completed
+// ones are not on the board, so typing 2+ characters searches them in GHL (one search per
+// pause in typing, never the whole list). Value is not entered for a comeback.
+let comebackParentId = '', comebackParentName = '';
+let comebackFound = [], comebackSearchSeq = 0, comebackSearchTimer = null, comebackSearchState = '';
 function comebackParentJobs(query) {
   const q = String(query || '').trim().toLowerCase();
   return (dashboardData.jobs || []).filter(j => j.id && !isHourlyJob(j) && !isComebackJob(j) && j.sourceType !== 'change_order')
     .filter(j => !q || [j.name, getClientName(j), j.id].some(v => String(v || '').toLowerCase().includes(q)))
-    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))).slice(0, 60);
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))).slice(0, 40);
 }
 function renderComebackParentPicker() {
-  const jobs = comebackParentJobs(document.getElementById('comebackParentSearch').value);
-  document.getElementById('comebackParentList').innerHTML = jobs.map(j => `<button type="button" class="co-picker-option${j.id === comebackParentId ? ' selected' : ''}" data-parent-id="${escapeAttr(j.id)}">${escapeAttr(j.name || 'Job')}<small>${escapeAttr(getClientName(j) || 'No client')} · ${escapeAttr(String(j.id).slice(-8))}</small></button>`).join('')
-    || '<div class="co-picker-empty">No matching contract jobs on the board.</div>';
-  const parent = coBoardJob(comebackParentId);
-  document.getElementById('comebackParentHint').textContent = parent ? `Parent: ${parent.name || parent.id}` : 'Pick the parent opportunity.';
+  const q = document.getElementById('comebackParentSearch').value;
+  const onBoard = comebackParentJobs(q);
+  const seen = new Set(onBoard.map(j => j.id));
+  const completed = comebackFound.filter(j => !seen.has(j.id));
+  const option = (id, name, client, tag) => `<button type="button" class="co-picker-option${id === comebackParentId ? ' selected' : ''}" data-parent-id="${escapeAttr(id)}" data-parent-name="${escapeAttr(name)}">${escapeAttr(name || 'Job')}<small>${escapeAttr(client || 'No client')} · ${escapeAttr(String(id).slice(-8))}${tag ? ' · ' + tag : ''}</small></button>`;
+  const note = comebackSearchState === 'loading' ? '<div class="co-picker-empty">Searching completed jobs...</div>'
+    : comebackSearchState === 'error' ? '<div class="co-picker-empty">Could not search completed jobs. Keep typing to retry.</div>'
+    : comebackSearchState === 'done' && !completed.length ? '<div class="co-picker-empty">No completed contract jobs match.</div>'
+    : String(q).trim().length < 2 ? '<div class="co-picker-empty">Type 2+ characters to search completed contract jobs.</div>' : '';
+  document.getElementById('comebackParentList').innerHTML =
+    (onBoard.length ? `<div class="co-picker-group">On the board</div>${onBoard.map(j => option(j.id, j.name, getClientName(j), '')).join('')}` : '')
+    + `<div class="co-picker-group">Completed contract jobs</div>${completed.map(j => option(j.id, j.name, j.client, 'Completed')).join('')}${note}`;
+  document.getElementById('comebackParentHint').textContent = comebackParentId ? `Parent: ${comebackParentName || comebackParentId}` : 'Pick the parent opportunity.';
 }
-document.getElementById('comebackParentSearch').addEventListener('input', renderComebackParentPicker);
+function searchCompletedParents() {
+  const q = document.getElementById('comebackParentSearch').value.trim();
+  const seq = ++comebackSearchSeq;
+  clearTimeout(comebackSearchTimer);
+  if (q.length < 2) { comebackFound = []; comebackSearchState = ''; renderComebackParentPicker(); return; }
+  comebackSearchState = 'loading'; renderComebackParentPicker();
+  comebackSearchTimer = setTimeout(async () => {
+    try {
+      const res = await fetchWithTimeout(CONFIG.DEMO_JOB_SEARCH_URL + '?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } });
+      const data = await res.json().catch(() => ({}));
+      if (seq !== comebackSearchSeq) return; // a newer search is running
+      if (!res.ok || data.ok === false) throw new Error(data.error || ('HTTP ' + res.status));
+      comebackFound = Array.isArray(data.jobs) ? data.jobs : []; comebackSearchState = 'done';
+    } catch (error) {
+      if (seq !== comebackSearchSeq) return;
+      console.warn('Completed job search failed:', error); comebackFound = []; comebackSearchState = 'error';
+    }
+    renderComebackParentPicker();
+  }, 300);
+}
+document.getElementById('comebackParentSearch').addEventListener('input', () => { renderComebackParentPicker(); searchCompletedParents(); });
 document.getElementById('comebackParentList').addEventListener('click', event => {
   const opt = event.target.closest('[data-parent-id]'); if (!opt) return;
-  comebackParentId = opt.dataset.parentId; renderComebackParentPicker();
+  comebackParentId = opt.dataset.parentId; comebackParentName = opt.dataset.parentName || ''; renderComebackParentPicker();
 });
 function setBookJobType(type) {
   jobType = type;
@@ -7148,7 +7180,7 @@ function setBookJobType(type) {
   document.getElementById('comebackParentField').hidden = !comeback;
   document.getElementById('jobValueField').hidden = comeback;
   document.getElementById('comebackValueNote').hidden = !comeback;
-  if (comeback) renderComebackParentPicker(); else comebackParentId = '';
+  if (comeback) renderComebackParentPicker(); else { comebackParentId = ''; comebackParentName = ''; comebackFound = []; comebackSearchState = ''; }
 }
 document.querySelectorAll('#jobTypeToggle .segmented-option').forEach(btn => {
   btn.addEventListener('click', () => setBookJobType(btn.dataset.type));
@@ -7205,7 +7237,7 @@ document.getElementById('submitBook').addEventListener('click', async () => {
     jobType: jobType,
     paymentTerms: document.getElementById('paymentTerms').value,
     pipelineId: isComebackBooking ? '' : JOB_PIPELINE_IDS[jobType], // server sets the Comebacks pipeline
-    ...(isComebackBooking ? { comeback: true, sourceType: 'comeback', comebackOfJobId: comebackParentId, comebackOfJobName: coBoardJob(comebackParentId)?.name || '' } : {}),
+    ...(isComebackBooking ? { comeback: true, sourceType: 'comeback', comebackOfJobId: comebackParentId, comebackOfJobName: comebackParentName || coBoardJob(comebackParentId)?.name || '' } : {}),
     reportDate: reportDateVal,
     reportTime: document.getElementById('jobTime').value,
     nightWork: document.getElementById('jobNightWork').checked,

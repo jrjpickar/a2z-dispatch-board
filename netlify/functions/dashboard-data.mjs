@@ -1,5 +1,5 @@
 import { cachedGhlJobs } from '../../lib/feed-cache.mjs';
-import { searchOpportunities, changeOrderPipelineId as configuredChangeOrderPipelineId, comebackPipelineId, comebackCompletedStageId } from '../../lib/ghl.mjs';
+import { searchOpportunities, changeOrderPipelineId as configuredChangeOrderPipelineId, comebackPipelineId, comebackCompletedStageId, DEMO_PIPELINE_ID, DEMO_ACTIVE_STAGE_IDS } from '../../lib/ghl.mjs';
 import { jobRecord } from '../../lib/store.mjs';
 import { db, ensureSchema } from "./db.mjs";
 import { readDenied } from '../../lib/http.mjs';
@@ -7,15 +7,12 @@ import { readDenied } from '../../lib/http.mjs';
 const DEFAULTS = {
   locationId: "QUcu2PEAxPV1sQm1GQCq",
   laborPipelineId: "RAP4Cqc1jKRTHaakYTL4",
-  demoPipelineId: "d5Ix1SlN3YpZ5gQewZUo",
+  demoPipelineId: DEMO_PIPELINE_ID,
   laborStages: [
     "b3ba7011-5b50-48b1-986d-fed4281289f6",
     "6cfb3e15-0954-4f94-9f27-29f8f45b185d"
   ],
-  demoStages: [
-    "bb901617-1ec6-4f3c-8c77-27ccafb96404",
-    "d0817d3b-89c1-49e5-bdfc-b362ee10f830"
-  ]
+  demoStages: DEMO_ACTIVE_STAGE_IDS
 };
 
 function json(body, status = 200, extraHeaders = {}) {
