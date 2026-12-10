@@ -10,6 +10,11 @@
   NODE_VERSION = "24"
 
 [[redirects]]
+  from = "/api/core-backfill"
+  to = "/.netlify/functions/core-backfill"
+  status = 200
+
+[[redirects]]
   from = "/api/dashboard-data"
   to = "/.netlify/functions/dashboard-data"
   status = 200

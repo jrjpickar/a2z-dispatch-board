@@ -3,15 +3,33 @@ import postgres from "postgres";
 import { createHash } from "node:crypto";
 
 let client;
+let netlifyClient;
+let coreClient;
+
+// USE_CORE_STATE=true moves ALL board state (jobs, moves, polling feed, logs, ...) from
+// Netlify Database to the shared Supabase database (CORE_DB_URL, role app_dispatch, schema
+// "dispatch"). Anything else keeps Netlify Database exactly as before.
+export const coreStateOn = () => process.env.USE_CORE_STATE === 'true';
+
+// Netlify Database. Kept reachable when core storage is on so the backfill can read from it.
+export function netlifyDb() {
+  return netlifyClient ||= postgres(getConnectionString(), { max: 2, idle_timeout: 20, connect_timeout: 10 });
+}
+
+// Supabase core database through the transaction pooler (port 6543): no prepared statements.
+// Tables live in schema "dispatch"; the app_dispatch role's search_path must start with it
+// (supabase/001-dispatch-schema.sql), because a pooler cannot take per-connection settings.
+export function coreDb() {
+  if (!coreClient) {
+    const url = process.env.CORE_DB_URL;
+    if (!url) throw new Error('CORE_DB_URL is missing (core state needs it)');
+    coreClient = postgres(url, { max: 2, prepare: false, idle_timeout: 20, connect_timeout: 10 });
+  }
+  return coreClient;
+}
 
 export function db() {
-  if (!client) {
-    client = postgres(getConnectionString(), {
-      max: 2,
-      idle_timeout: 20,
-      connect_timeout: 10
-    });
-  }
+  if (!client) client = coreStateOn() ? coreDb() : netlifyDb();
   return client;
 }
 
@@ -27,8 +45,19 @@ let schemaVersion;
 const currentSchemaVersion = () => schemaVersion ||= createHash('sha256').update(createSchema.toString()).digest('hex').slice(0, 16);
 let schemaReady;
 export function ensureSchema(sql) {
-  if (!schemaReady) schemaReady = checkOrCreateSchema(sql).catch(error => { schemaReady = undefined; throw error; });
+  if (!schemaReady) schemaReady = ensureSchemaFor(sql).catch(error => { schemaReady = undefined; throw error; });
   return schemaReady;
+}
+// Not memoized: the backfill prepares a second database (the core target) with it.
+export async function ensureSchemaFor(sql, core = sql === coreClient) {
+  if (core) await assertDispatchSchema(sql);
+  await checkOrCreateSchema(sql);
+}
+// Tables must land in schema "dispatch", never in the shared core database's public schema.
+export async function assertDispatchSchema(sql) {
+  const [row] = await sql`select current_schemas(false) as schemas`;
+  const schemas = Array.isArray(row?.schemas) ? row.schemas : String(row?.schemas || '').replace(/[{}]/g, '').split(',');
+  if (schemas[0] !== 'dispatch') throw new Error('Core database search_path must start with "dispatch". Run supabase/001-dispatch-schema.sql as the database owner first.');
 }
 async function checkOrCreateSchema(sql) {
   try {

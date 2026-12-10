@@ -1,4 +1,5 @@
 import { searchOpportunities as searchContainerOpportunities } from '../../lib/ghl.mjs';
+import { coreEnabled, coreSql, assertPipelinesSynced, wonJobs } from '../../lib/core-store.mjs';
 import { moveRecord } from '../../lib/store.mjs';
 import { db, ensureSchema } from "./db.mjs";
 import { readDenied } from '../../lib/http.mjs';
@@ -52,8 +53,22 @@ export default async function handler(request) {
     await ensureSchema(sql);
     const locationId = process.env.GHL_LOCATION_ID || DEFAULT_LOCATION_ID;
     const pipelineId = process.env.CONTAINER_PIPELINE_ID || DEFAULT_CONTAINER_PIPELINE_ID;
+    // USE_CORE_STORAGE=true: won container jobs from core.jobs on routine loads. The Refresh
+    // button (?fresh=1) and any core error use the GHL search, so dispatch never stops.
+    const fresh = new URL(request.url).searchParams.get('fresh') === '1';
+    const containerJobs = async () => {
+      if (!coreEnabled() || fresh) return searchContainerOpportunities(token, locationId, pipelineId);
+      try {
+        const core = coreSql();
+        await assertPipelinesSynced(core, [pipelineId]);
+        return await wonJobs(core, { scopes: [{ pipelineId }], fieldIds: [] });
+      } catch (error) {
+        console.error('core container read failed, using GHL', error.message);
+        return searchContainerOpportunities(token, locationId, pipelineId);
+      }
+    };
     const [opportunities, stateRows] = await Promise.all([
-      searchContainerOpportunities(token, locationId, pipelineId),
+      containerJobs(),
       sql`select move_id, data, version, updated_at from logistics_move_state order by updated_at desc`
     ]);
 

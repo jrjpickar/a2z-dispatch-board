@@ -7,6 +7,27 @@
 5. Deploy normally. Build: `npm run build`. Publish: `public`. Functions: `netlify/functions`. Node: 22 or newer.
 6. Reload all open dashboard tabs after deployment. Old tabs cannot overwrite new state.
 
+## Supabase (two separate switches, both off by default)
+
+Both use `CORE_DB_URL`: the Supabase transaction pooler URL (port 6543, role `app_dispatch`), secret, server-side only. Netlify scopes: Builds, Functions, Runtime.
+
+**1. `USE_CORE_STORAGE=true`: won jobs read from Supabase (`core.jobs`, `core.contacts`).**
+- The Labor / Demo / Change Order / Comeback board and the Container list read won jobs from core (filled by `sync-ghl`) instead of searching GHL. Board state stays where it is.
+- **Live where it matters:** Refresh and the board's own saves (`?fresh=1`) still read GHL directly. Only routine polling reads core.
+- **Never stops dispatch:** if core is unreachable or a pipeline was never synced, the read falls back to GHL and logs the reason.
+- GHL writes are unchanged. After a successful GHL schedule save or change order move, the saved opportunity is also written to `core.jobs`. A core error never fails the save (logged and put in `core.sync_dead_letters`).
+
+**2. `USE_CORE_STATE=true`: all board state moves from Netlify Database to Supabase** (job and move saves, assignments, the polling reads, logs, settings).
+- Tables live in schema `dispatch`. Run `supabase/001-dispatch-schema.sql` once as the database owner first. The board refuses to start on core state if the role's search_path does not begin with `dispatch`.
+- Netlify Blobs (crew send timer, receipts) are not moved.
+
+Cutover for state, in order:
+1. Deploy with `CORE_DB_URL` set and `USE_CORE_STATE` off.
+2. As a senior admin, `POST /api/core-backfill {"dryRun":true}` for counts, then `POST /api/core-backfill {}`. It only adds missing rows, can be repeated, and answers `done:false` if it ran out of time (send it again). Check `ok:true`.
+3. Optional, right before the switch: `{"mode":"refresh"}` once to catch changes made since step 2.
+4. Set `USE_CORE_STATE=true` and redeploy. Reload open board tabs.
+5. Rollback: set it off. Changes made while on Supabase stay there.
+
 ## Sign-in and admins (new in 1.8)
 
 Automatic sign-in works exactly like the Triple Line dialer: the board runs as a **Custom Page** of your private GHL Marketplace app, asks GHL for the logged-in user (`REQUEST_USER_DATA`), and the server checks GHL's encrypted answer with the app's Shared Secret. No login screen inside GHL.
