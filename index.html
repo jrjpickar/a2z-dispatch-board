@@ -1996,12 +1996,65 @@
 .crew-text-custom:not([hidden]){display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
 .crew-assign-panel.no-text :is(.crew-text-plan,.crew-worker-text-plan){display:none}
 
-  .health-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; margin:16px 0; }
-  .health-card { background:var(--card); padding:16px; border:1px solid var(--line,#ccc); border-radius:10px; overflow-wrap:anywhere; }
-  .health-card p { margin:8px 0; }
-  .health-card[data-status="fail"] { border-left:5px solid #cf4545; }
-  .health-card[data-status="warn"] { border-left:5px solid #bc7b15; }
-  .health-card[data-status="pass"] { border-left:5px solid #329253; }
+  /* Health: one verdict, a ring, then only what needs work. */
+  #healthDispatchView { padding:20px; --hl-pass:#329253; --hl-warn:#bc7b15; --hl-fail:#cf4545; --hl-idle:#9aa0a6; }
+  #healthDispatchView [data-status="pass"] { --hl:var(--hl-pass); }
+  #healthDispatchView [data-status="warn"], #healthDispatchView [data-status="skipped"] { --hl:var(--hl-warn); }
+  #healthDispatchView [data-status="fail"] { --hl:var(--hl-fail); }
+  #healthDispatchView [data-status="untested"] { --hl:var(--hl-idle); }
+  .hl-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .hl-head h2 { margin:0; } .hl-head p { margin:4px 0 0; color:var(--ink-soft); font-size:13px; }
+  .hl-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .hl-hero { display:flex; align-items:center; gap:20px; margin:16px 0; padding:18px; border-radius:14px; background:color-mix(in srgb, var(--hl) 10%, var(--card)); border:1px solid color-mix(in srgb, var(--hl) 35%, var(--border)); }
+  .hl-ring { flex:none; width:96px; height:96px; border-radius:50%; display:grid; place-items:center; background:var(--hl-ring, conic-gradient(var(--hl-idle) 0 100%)); }
+  .hl-ring > div { width:72px; height:72px; border-radius:50%; background:var(--card); display:grid; place-content:center; text-align:center; line-height:1.1; }
+  .hl-ring b { font-size:22px; } .hl-ring small { font-size:11px; color:var(--ink-soft); }
+  .hl-verdict { font-size:22px; font-weight:700; color:var(--hl); }
+  .hl-hero p { margin:4px 0 8px; font-size:13px; color:var(--ink-soft); }
+  .hl-keys { display:flex; flex-wrap:wrap; gap:6px; }
+  .hl-key { font-size:12px; font-weight:600; padding:3px 9px; border-radius:99px; color:var(--hl); background:color-mix(in srgb, var(--hl) 14%, var(--card)); }
+  .hl-h { margin:20px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); }
+  .hl-issues { display:grid; gap:10px; }
+  .hl-issue { display:flex; gap:12px; align-items:flex-start; padding:14px; border-radius:12px; background:var(--card); border:1px solid var(--border); border-left:5px solid var(--hl); overflow-wrap:anywhere; }
+  .hl-issue .hl-body { flex:1; min-width:0; } .hl-issue p { margin:4px 0; font-size:13px; }
+  .hl-fix { padding:7px 10px; border-radius:8px; background:color-mix(in srgb, var(--hl) 10%, var(--card)); }
+  .hl-fix span { font-weight:700; margin-right:6px; color:var(--hl); }
+  .hl-issue small, .hl-tile small { color:var(--ink-soft); font-size:11px; }
+  .hl-dot { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; color:#fff; background:var(--hl); font-weight:700; font-size:13px; }
+  .hl-tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; }
+  .hl-tile { display:flex; gap:8px; align-items:center; text-align:left; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--ink); font:inherit; font-size:13px; overflow-wrap:anywhere; }
+  button.hl-tile { cursor:pointer; } button.hl-tile:hover { border-color:var(--hl); }
+  .hl-tile > span:last-child { display:grid; }
+  .hl-more { margin-top:14px; border:1px solid var(--border); border-radius:10px; padding:10px 14px; background:var(--card); }
+  .hl-more summary { cursor:pointer; font-weight:600; } .hl-more[open] summary { margin-bottom:10px; }
+  #healthErrors { white-space:pre-wrap; font-size:12px; margin-top:8px; }
+  @media (max-width:600px) { .hl-hero { flex-direction:column; text-align:center; } .hl-keys { justify-content:center; } }
+  /* Admin > Field App Access: worker phone clock, drawn as an iPhone. */
+  .phone-clock { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; margin:16px; padding-top:14px; border-top:1px solid var(--border); }
+  .phone-clock-side { flex:1 1 240px; display:grid; gap:8px; align-content:start; }
+  .phone-clock-side h3 { margin:0; font-size:15px; } .phone-clock-side p { margin:0; font-size:12.5px; color:var(--ink-soft); }
+  .phone-clock-side select { padding:8px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--ink); font:inherit; }
+  .iphone { flex:none; width:300px; height:610px; padding:11px; border-radius:50px; background:#1b1c1e; box-shadow:0 0 0 2px #3a3b3e, 0 18px 40px #0004; box-sizing:border-box; }
+  .iphone-screen { position:relative; height:100%; border-radius:40px; overflow:hidden; background:#f2f2f7; color:#1c1d1f; display:flex; flex-direction:column; font:14px -apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif; }
+  .ios-status { display:flex; justify-content:space-between; align-items:center; padding:14px 26px 6px; font-weight:600; font-size:14px; }
+  .ios-island { width:86px; height:24px; border-radius:14px; background:#000; }
+  .ios-icons { display:flex; gap:5px; align-items:center; } .ios-icons svg { height:11px; }
+  .ph-top { padding:6px 18px 10px; } .ph-top b { display:block; font-size:24px; font-weight:700; letter-spacing:-.02em; } .ph-top small { color:#6e6e73; font-size:13px; }
+  .ph-scroll { flex:1; overflow:auto; padding:0 14px 30px; }
+  .ph-card { background:#fff; border-radius:16px; padding:16px; display:grid; gap:8px; box-shadow:0 1px 2px #0000000d; }
+  .ph-cap { font-size:12px; font-weight:700; letter-spacing:.06em; color:#8e8e93; display:flex; align-items:center; gap:6px; }
+  .ph-card.on .ph-cap { color:#2e7d4f; } .ph-card.on .ph-cap::before { content:''; width:8px; height:8px; border-radius:50%; background:#34c759; }
+  .ph-timer { font-size:38px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .ph-sub { font-size:13px; color:#3c3c43; }
+  .ph-pill { display:flex; gap:7px; align-items:center; font-size:12px; padding:7px 10px; border-radius:10px; background:#e3f5e8; color:#1f6b3a; }
+  .ph-pill i { width:7px; height:7px; border-radius:50%; background:#34c759; flex:none; } .ph-pill.off { background:#fff4d6; color:#7a5d10; } .ph-pill.off i { background:#ff9f0a; }
+  .ph-btn { text-align:center; padding:14px; border-radius:14px; font-weight:700; font-size:16px; color:#fff; background:#34c759; } .ph-btn.out { background:#1c1d1f; }
+  .ph-h { margin:18px 4px 6px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#6e6e73; }
+  .ph-list { list-style:none; margin:0; padding:0; background:#fff; border-radius:14px; overflow:hidden; }
+  .ph-list li { display:grid; gap:2px; padding:10px 14px; border-bottom:1px solid #e5e5ea; font-size:13px; } .ph-list li:last-child { border-bottom:0; }
+  .ph-list span { color:#6e6e73; font-size:12px; } .ph-empty { padding:14px; color:#8e8e93; font-size:13px; text-align:center; }
+  .ios-home { position:absolute; left:50%; bottom:8px; width:110px; height:5px; margin-left:-55px; border-radius:3px; background:#1c1d1f; }
+  .ph-msg { margin:auto 20px; text-align:center; color:#6e6e73; font-size:13px; }
   .clock-dialog { max-width:600px; width:calc(100% - 30px); background:var(--card,#fff); color:var(--ink,#222); border:1px solid #888; border-radius:12px; padding:24px; }
   #healthDispatchView .btn-ghost, #tcWorkerRefresh, .clock-dialog .btn-ghost { color:var(--ink); border-color:var(--border); background:var(--card); }
   .clock-dialog input,.clock-dialog textarea { background:var(--card); color:var(--ink); border:1px solid var(--border); padding:8px; }
@@ -2009,7 +2062,6 @@
   .clock-dialog label { display:block; margin:12px 0; }
   .clock-dialog input,.clock-dialog textarea { display:block; width:100%; box-sizing:border-box; }
   .clock-audit { font-size:12px; margin:8px 0; overflow-wrap:anywhere; }
-  #tcWorkerClock { padding:12px 0; }
 </style>
 
 <style>
@@ -2288,8 +2340,6 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
           <button type="button" class="btn-ghost eod-day-btn" id="tcRefresh">Refresh</button>
         </div>
       </div>
-      <div class="completed-tools"><label for="tcWorker">Worker phone clock</label><select id="tcWorker"><option value="">Select worker</option></select><button type="button" class="btn-ghost" id="tcWorkerRefresh">View current clock</button></div>
-      <div id="tcWorkerClock" role="status" aria-live="polite"></div>
       <p id="tcFetchStatus" role="status"></p>
       <div class="eod-done-stats tc-stats" id="tcStats"></div>
       <div id="tcJobs"><div class="job-log-msg">Loading...</div></div>
@@ -2328,15 +2378,19 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
   </div>
 </div>
 
-<div class="dispatch-view" id="healthDispatchView" hidden style="padding:20px">
-  <div class="psv-head"><div><h2>System Health</h2><p>Senior admin diagnostics. Results are a snapshot, not a guarantee that every possible failure is covered.</p></div></div>
-  <p>Safe checks do not send messages, create jobs or change worker punches. The database write test rolls back. Run live GHL, SMS provider and address lookup checks separately to check upstream access.</p>
-  <div class="completed-tools"><button type="button" class="btn-ghost" id="healthRefresh">Run all safe checks</button><button type="button" class="btn-ghost" id="healthSelected">Run selected checks</button><button type="button" class="btn-ghost" id="healthBrowser">Test browser and app files</button><button type="button" class="btn-ghost" id="healthExport">Download diagnostic report</button></div>
-  <p id="healthStatus" role="status" aria-live="polite">Select a test to begin.</p>
-  <div id="healthChecks" class="health-grid"></div>
-  <h3>Browser and app checks</h3><div id="healthBrowserResults">Not tested in this session.</div>
-  <h3>Errors observed in this tab</h3><p>Only error type, API route and HTTP status are retained in memory (up to 50). No request bodies, credentials or worker details are captured. Server and phone errors are checked from saved records above.</p><button type="button" class="btn-ghost" id="healthClear">Clear this tab's errors</button><div id="healthErrors"></div>
-  <details><summary>Checks requiring an actual phone or provider</summary><ul><li>On the selected worker's phone, test GPS permission denied, Precise Location off, location services off, app closed, no signal, and reconnect.</li><li>Use a test worker and job to verify a real clock in, signed clock out, overtime approval, duplicate tap, expired login and revoked access.</li><li>Use provider test accounts to verify SMS receipt, Make scenario branches, payroll mappings, GHL permissions, rate limits and outages. These are not triggered by safe checks.</li><li>Inspect Netlify logs for server exceptions, deployment failures, storage quota and scheduled function failures. Browser checks cannot read hosting logs.</li><li>Time adjustments are board records. Reconcile previously sent payroll / Make / accounting records separately. Manual clock-out queues a normal clock-out webhook.</li></ul></details>
+<div class="dispatch-view" id="healthDispatchView" hidden>
+  <div class="hl-head">
+    <div><h2>System Health</h2><p>Senior admins only. Safe checks never send messages or change records.</p></div>
+    <div class="hl-actions"><button type="button" class="btn-primary" id="healthRefresh">Run checks</button><button type="button" class="btn-ghost" id="healthLive">Test GHL, SMS &amp; maps</button><button type="button" class="btn-ghost" id="healthBrowser">Test phone app files</button><button type="button" class="btn-ghost" id="healthExport">Download report</button></div>
+  </div>
+  <div class="hl-hero" id="healthHero" data-status="untested">
+    <div class="hl-ring" id="healthRing"><div><b>–</b><small>passing</small></div></div>
+    <div><div class="hl-verdict" id="healthVerdict">Not checked yet</div><p id="healthStatus" role="status" aria-live="polite">Tap Run checks to begin.</p><div class="hl-keys" id="healthKeys"></div></div>
+  </div>
+  <div id="healthChecks"></div>
+  <details class="hl-more" id="healthBrowserBox"><summary>Phone app files and this browser</summary><div id="healthBrowserResults">Not tested yet.</div></details>
+  <details class="hl-more"><summary>Errors seen in this tab <span id="healthErrCount"></span></summary><p>Only error type, API route and status are kept, in memory (up to 50). No request bodies, credentials or worker details.</p><button type="button" class="btn-ghost" id="healthClear">Clear</button><div id="healthErrors"></div></details>
+  <details class="hl-more"><summary>Checks that need a real phone or provider</summary><ul><li>On the worker's phone, test GPS permission denied, Precise Location off, location services off, app closed, no signal, and reconnect.</li><li>Use a test worker and job to verify a real clock in, signed clock out, overtime approval, duplicate tap, expired login and revoked access.</li><li>Use provider test accounts to verify SMS receipt, Make scenario branches, payroll mappings, GHL permissions, rate limits and outages.</li><li>Inspect Netlify logs for server exceptions, deploy failures, storage quota and scheduled function failures.</li><li>Time adjustments are board records. Reconcile previously sent payroll / Make / accounting records separately.</li></ul></details>
 </div>
 
 <div class="dispatch-view" id="adminDispatchView" hidden>
@@ -2398,6 +2452,15 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
       <div class="field-signins" id="fieldAppSignins" hidden>
         <h3 class="field-signins-title">Sign in activity <span>last 100 tries</span></h3>
         <div class="jobs-table-wrap"><table class="logistics-table"><thead><tr><th>When</th><th>Name</th><th>Phone</th><th>Result</th><th>Device</th></tr></thead><tbody id="fieldAppSigninList"><tr><td colspan="5" class="load-state">Loading...</td></tr></tbody></table></div>
+      </div>
+      <div class="phone-clock">
+        <div class="phone-clock-side">
+          <h3>Worker phone clock</h3>
+          <p>What the worker's phone shows, from the server. The phone needs a connection and a refresh to pick up changes.</p>
+          <select id="tcWorker" aria-label="Worker"><option value="">Select worker</option></select>
+          <button type="button" class="btn-ghost" id="tcWorkerRefresh">Refresh phone view</button>
+        </div>
+        <div id="tcWorkerClock" role="status" aria-live="polite"></div>
       </div>
     </div>
     <div class="panel" data-panel="chartValue">
@@ -11064,7 +11127,10 @@ function applySession(info) {
   healthTab.hidden = !currentSession.isSenior;
   if (!currentSession.isSenior) {
     document.getElementById('healthChecks').replaceChildren();
-    document.getElementById('healthBrowserResults').textContent = 'Not tested in this session.';
+    document.getElementById('healthBrowserResults').textContent = 'Not tested yet.';
+    document.getElementById('healthHero').dataset.status = 'untested';
+    document.getElementById('healthVerdict').textContent = 'Not checked yet';
+    document.getElementById('healthKeys').replaceChildren();
     healthReport = null;
     browserHealth = [];
     if (healthTab.classList.contains('active')) document.getElementById('laborViewTab').click();
@@ -11292,6 +11358,7 @@ function renderAdminLabor() {
   const q = document.getElementById('adminLaborSearch').value.trim().toLowerCase();
   const shown = all.filter(w => !q || `${w.name} ${w.phone || ''} ${[...w.roles].join(' ')}`.toLowerCase().includes(q));
   document.getElementById('adminLaborCount').textContent = `${all.length}`;
+  setTimeout(() => { populateClockWorkers(); if (!document.getElementById('tcWorker').value) showWorkerClock(); });
   list.innerHTML = shown.length ? shown.map(w => `<li><div class="who">${sessionEsc(w.name)}${tempTag(w)}${w.manual ? '<span class="manual-tag">GHL</span>' : ''}<small>${sessionEsc([...w.roles].join('/'))} · ${sessionEsc(w.phone || 'no phone')}</small></div>`
     + `<div class="problem-actions">${w.id || w.phone ? `<button type="button" class="job-stage-btn edit worker-edit" data-id="${sessionEsc(w.id || '')}" data-phone="${sessionEsc(w.phone || '')}" data-name="${sessionEsc(w.name)}">Edit</button>` : ''}<button type="button" class="job-stage-btn cancel roster-remove" data-id="${sessionEsc(w.id || '')}" data-name="${sessionEsc(w.name)}" data-phone="${sessionEsc(w.phone || '')}" data-roster="${w.fromRoster ? '1' : ''}">Remove</button></div></li>`).join('')
     : `<li class="load-state">${all.length ? 'No one matches.' : 'No workers on the board.'}</li>`;
@@ -12583,18 +12650,37 @@ function healthEvent(kind, route = '', status = '') {
 function renderHealthErrors() {
   const el = document.getElementById('healthErrors');
   if (el) el.textContent = healthEvents.length ? healthEvents.map(e => `${e.at} · ${e.kind} ${e.route} ${e.status}`).join('\n') : 'No errors observed in this tab.';
-  if (el) el.style.whiteSpace = 'pre-wrap';
+  const n = document.getElementById('healthErrCount'); if (n) n.textContent = healthEvents.length ? `(${healthEvents.length})` : '';
 }
 window.addEventListener('error', () => healthEvent('Browser script or resource error'));
 window.addEventListener('unhandledrejection', () => healthEvent('Unhandled asynchronous error'));
+const HEALTH_ICON = { pass: '✓', warn: '!', skipped: '!', fail: '✕', untested: '·' };
+const HEALTH_LIVE = ['ghl', 'sms', 'geocoder'];
+const healthTime = at => at ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function renderHealth() {
   if (!currentSession.isSenior || !healthReport) return;
   const results = new Map(healthReport.checks.map(c => [c.id, c]));
-  const selected = new Set([...document.querySelectorAll('[data-health-select]:checked')].map(el => el.value));
-  document.getElementById('healthChecks').innerHTML = healthReport.catalog.map(def => {
-    const r = results.get(def.id);
-    return `<div class="health-card" data-status="${escapeAttr(r?.status || 'untested')}"><label><input type="checkbox" data-health-select value="${escapeAttr(def.id)}"${selected.has(def.id) ? ' checked' : ''}> <b>${escapeAttr(def.title)}</b></label><p>${escapeAttr(def.help)}</p><p><b>${escapeAttr(r?.status?.toUpperCase() || 'NOT TESTED')}</b> ${escapeAttr(r?.detail || '')}</p>${r ? `<small>${escapeAttr(r.checkedAt || healthReport.at)} · ${r.ms || 0} ms</small>` : ''}<p><button type="button" class="btn-ghost" data-health-run="${escapeAttr(def.id)}">Run this check</button></p></div>`;
-  }).join('');
+  const rows = healthReport.catalog.map(def => ({ ...def, status: 'untested', ...(results.get(def.id) || {}) }));
+  const rank = { fail: 0, warn: 1, skipped: 1 };
+  const bad = rows.filter(r => r.status in rank).sort((x, y) => rank[x.status] - rank[y.status]);
+  const good = rows.filter(r => r.status === 'pass'), idle = rows.filter(r => r.status === 'untested');
+  const fail = bad.filter(r => r.status === 'fail').length, warn = bad.length - fail, ran = rows.length - idle.length;
+  const overall = fail ? 'fail' : warn ? 'warn' : good.length ? 'pass' : 'untested';
+  document.getElementById('healthHero').dataset.status = overall;
+  document.getElementById('healthVerdict').textContent = fail ? `${plural(fail, 'problem')} to fix` : warn ? `${plural(warn, 'thing')} to look at` : good.length ? 'All good' : 'Not checked yet';
+  const pct = n => ran ? (n / ran) * 100 : 0, p = pct(good.length), w = p + pct(warn);
+  const ring = document.getElementById('healthRing');
+  ring.style.setProperty('--hl-ring', ran ? `conic-gradient(var(--hl-pass) 0 ${p}%, var(--hl-warn) 0 ${w}%, var(--hl-fail) 0 100%)` : '');
+  ring.innerHTML = `<div><b>${good.length}/${ran}</b><small>passing</small></div>`;
+  document.getElementById('healthKeys').innerHTML = [[good.length, 'pass', 'passing'], [warn, 'warn', 'to look at'], [fail, 'fail', 'failed'], [idle.length, 'untested', 'not run']]
+    .filter(([n]) => n).map(([n, st, label]) => `<span class="hl-key" data-status="${st}">${n} ${label}</span>`).join('');
+  const tile = r => `<button type="button" class="hl-tile health-card" data-status="${escapeAttr(r.status)}" data-health-run="${escapeAttr(r.id)}" title="${escapeAttr(r.help + (r.detail ? '\n\n' + r.detail : '') + '\n\nClick to run again.')}"><span class="hl-dot">${HEALTH_ICON[r.status]}</span><span>${escapeAttr(r.title)}${r.status === 'untested' ? '<small>Not run · click to run</small>' : `<small>${escapeAttr(healthTime(r.checkedAt || healthReport.at))}</small>`}</span></button>`;
+  const issue = r => `<article class="hl-issue health-card" data-status="${escapeAttr(r.status)}"><span class="hl-dot">${HEALTH_ICON[r.status]}</span><div class="hl-body"><b>${escapeAttr(r.title)}</b><p>${escapeAttr(r.detail || '')}</p>${r.fix ? `<p class="hl-fix"><span>Fix</span>${escapeAttr(r.fix)}</p>` : ''}<small>Checked ${escapeAttr(healthTime(r.checkedAt || healthReport.at))} · ${r.ms || 0} ms</small></div><button type="button" class="btn-ghost" data-health-run="${escapeAttr(r.id)}">Re-run</button></article>`;
+  document.getElementById('healthChecks').innerHTML =
+    (bad.length ? `<h3 class="hl-h">Needs attention</h3><div class="hl-issues">${bad.map(issue).join('')}</div>` : '')
+    + (good.length ? `<h3 class="hl-h">Passing</h3><div class="hl-tiles">${good.map(tile).join('')}</div>` : '')
+    + (idle.length ? `<h3 class="hl-h">Not run yet</h3><div class="hl-tiles">${idle.map(tile).join('')}</div>` : '');
   renderHealthErrors();
 }
 async function loadHealth(ids) {
@@ -12612,15 +12698,12 @@ async function loadHealth(ids) {
     healthReport = { ...data, checks: [...merged.values()] };
     renderHealth();
     const counts = data.checks.reduce((o, c) => (o[c.status] = (o[c.status] || 0) + 1, o), {});
-    document.getElementById('healthStatus').textContent = `Finished ${new Date(data.at).toLocaleString()}: ${counts.pass || 0} passed, ${counts.warn || 0} warnings, ${counts.fail || 0} failed. Each check shows its own last-run time.`;
+    document.getElementById('healthStatus').textContent = `Last run ${new Date(data.at).toLocaleString()}: ${counts.pass || 0} passed, ${counts.warn || 0} warnings, ${counts.fail || 0} failed.`;
   } catch (e) { document.getElementById('healthStatus').textContent = 'Checks could not finish: ' + e.message + '. Previous results may be stale.'; }
   finally { healthBusy = false; document.querySelectorAll('#healthDispatchView button').forEach(b => b.disabled = false); }
 }
 document.getElementById('healthRefresh').onclick = () => loadHealth();
-document.getElementById('healthSelected').onclick = () => {
-  const ids = [...document.querySelectorAll('[data-health-select]:checked')].map(el => el.value);
-  if (ids.length) loadHealth(ids); else document.getElementById('healthStatus').textContent = 'Select at least one check.';
-};
+document.getElementById('healthLive').onclick = () => loadHealth(HEALTH_LIVE);
 document.getElementById('healthChecks').onclick = e => { const b = e.target.closest('[data-health-run]'); if (b) loadHealth([b.dataset.healthRun]); };
 document.getElementById('healthClear').onclick = () => { healthEvents.length = 0; renderHealthErrors(); };
 document.getElementById('healthBrowser').onclick = async () => {
@@ -12642,8 +12725,12 @@ document.getElementById('healthBrowser').onclick = async () => {
       add(url, ok, `HTTP ${r.status}; ${content || 'no content type'}`);
     } catch { add(url, false, 'Could not load. Check deploy routing or network.'); }
   }
-  if (currentSession.isSenior) document.getElementById('healthBrowserResults').textContent = browserHealth.map(r => `${r.status.toUpperCase()} · ${r.title}: ${r.detail}`).join('\n');
-  document.getElementById('healthBrowserResults').style.whiteSpace = 'pre-wrap';
+  if (currentSession.isSenior) {
+    document.getElementById('healthBrowserResults').innerHTML = `<div class="hl-tiles">${browserHealth.map(r => `<div class="hl-tile" data-status="${escapeAttr(r.status)}"><span class="hl-dot">${HEALTH_ICON[r.status]}</span><span>${escapeAttr(r.title)}<small>${escapeAttr(r.status.toUpperCase())} · ${escapeAttr(r.detail)}</small></span></div>`).join('')}</div>`;
+    const box = document.getElementById('healthBrowserBox'), bad = browserHealth.filter(r => r.status !== 'pass').length;
+    box.querySelector('summary').textContent = `Phone app files and this browser · ${bad ? plural(bad, 'problem') : 'all good'}`;
+    box.open = true;
+  }
   button.disabled = false;
 };
 document.getElementById('healthExport').onclick = () => {
@@ -12656,28 +12743,44 @@ function clockAdminButtons(s) {
   const detail = audit.length ? `<details class="clock-audit"><summary>${audit.length} manual change(s)</summary>${audit.map(a => `<p>${escapeAttr(new Date(a.at).toLocaleString())} · ${escapeAttr(a.actor_name)} · ${escapeAttr(a.reason)}<br>Before: ${escapeAttr(a.before_data.clockIn.at)} → ${escapeAttr(a.before_data.clockOut?.at || 'Open')}<br>After: ${escapeAttr(a.after_data.clockIn.at)} → ${escapeAttr(a.after_data.clockOut?.at || 'Open')}</p>`).join('')}</details>` : '';
   return `${currentSession.isAdmin ? `<div><button type="button" class="tc-map-btn" data-clock-edit="${escapeAttr(s.id)}" data-op="adjust">Adjust time</button>${!s.clockOut ? ` <button type="button" class="tc-map-btn" data-clock-edit="${escapeAttr(s.id)}" data-op="clockOut">Clock out manually</button>` : ''}</div>` : ''}${s.summary?.manual ? '<div class="tc-chip flag">Manual clock-out · no worker sign-off</div>' : ''}${detail}`;
 }
-function populateClockWorkers(groups) {
+// Admin > Field App Access picker. Fed by the Admin roster and, once loaded, the Time Clock day.
+function populateClockWorkers(groups = []) {
   const old = document.getElementById('tcWorker').value;
   clockWorkers = new Map();
   for (const w of adminBoardWorkers()) { const key = fieldAppKeyFor(w); clockWorkers.set(key, { key, name: w.name, phone: w.phone || '' }); }
-  for (const s of tcData.shifts || []) clockWorkers.set(s.workerKey, { key: s.workerKey, name: s.workerName, phone: s.workerPhone });
+  for (const s of tcData?.shifts || []) clockWorkers.set(s.workerKey, { key: s.workerKey, name: s.workerName, phone: s.workerPhone });
   for (const g of groups) for (const name of g.crew) if (![...clockWorkers.values()].some(w => w.name.toLowerCase() === name.toLowerCase())) clockWorkers.set('name:' + name.toLowerCase(), {key: 'name:' + name.toLowerCase(), name, phone: ''});
   document.getElementById('tcWorker').innerHTML = '<option value="">Select worker</option>' + [...clockWorkers.values()].sort((a,b) => a.name.localeCompare(b.name)).map(w => `<option value="${escapeAttr(w.key)}">${escapeAttr(w.name)}${w.phone ? ' · ' + escapeAttr(w.phone) : ''}</option>`).join('');
   if (clockWorkers.has(old)) document.getElementById('tcWorker').value = old;
+}
+const IOS_ICONS = '<svg viewBox="0 0 18 11" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="11" rx="1" fill="currentColor"/></svg><svg viewBox="0 0 25 12" aria-hidden="true"><rect x=".5" y=".5" width="21" height="11" rx="3" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="currentColor"/><rect x="23" y="4" width="1.5" height="4" rx=".7" fill="currentColor" opacity=".4"/></svg>';
+// iPhone-style frame around whatever the worker app would show (server state only, not the real screen).
+function iphoneFrame(name, inner) {
+  const now = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
+  return `<div class="iphone" role="img" aria-label="Worker phone preview"><div class="iphone-screen"><div class="ios-status"><span>${escapeAttr(now)}</span><span class="ios-island"></span><span class="ios-icons">${IOS_ICONS}</span></div><div class="ph-top"><b>Time Clock</b><small>${escapeAttr(name)}</small></div>${inner}<div class="ios-home"></div></div></div>`;
+}
+function phoneClockHtml(w, data) {
+  const state = data.workerState, open = state.open, hm = at => healthTime(at);
+  const lastAt = open && (open.lastAt || open.clockIn.at), paused = open && Date.now() - Date.parse(lastAt) > 20 * 60000;
+  const card = open
+    ? `<div class="ph-card on"><div class="ph-cap">ON THE CLOCK</div><div class="ph-timer">${escapeAttr(tcHm(Date.now() - Date.parse(open.clockIn.at)))}</div><div class="ph-sub">Since ${escapeAttr(hm(open.clockIn.at))}${open.jobAddress ? ' · ' + escapeAttr(open.jobAddress) : ''}</div><div class="ph-pill${paused ? ' off' : ''}"><i></i>${paused ? 'Location paused' : 'Sharing location'} · last ${escapeAttr(hm(lastAt))}</div><div class="ph-btn out">Clock Out</div></div>`
+    : `<div class="ph-card"><div class="ph-cap">OFF THE CLOCK</div><div class="ph-sub">Not clocked in.</div><div class="ph-btn">Clock In</div></div>`;
+  const recent = (state.recent || []).filter(r => !open || r.id !== open.id);
+  const list = recent.length ? `<ul class="ph-list">${recent.map(r => `<li><b>${escapeAttr(r.jobAddress || 'Job ' + (r.jobId || ''))}</b><span>${escapeAttr(new Date(r.clockIn.at).toLocaleDateString([], { weekday: 'short' }))} ${escapeAttr(hm(r.clockIn.at))} – ${r.clockOut ? escapeAttr(hm(r.clockOut.at)) : 'Open'}${r.clockOut ? ' · ' + escapeAttr(tcHm(Date.parse(r.clockOut.at) - Date.parse(r.clockIn.at))) : ''}</span></li>`).join('')}</ul>` : '<div class="ph-list ph-empty">No shifts in the last 36 hours.</div>';
+  return iphoneFrame(w.name, `<div class="ph-scroll">${card}<div class="ph-h">Recent shifts</div>${list}</div>`) + `<p class="phone-clock-side"><small>Checked ${escapeAttr(new Date(data.at).toLocaleString())}. Buttons are a preview only.</small></p>`;
 }
 let clockPreviewRequest = 0;
 async function showWorkerClock() {
   const generation = ++clockPreviewRequest;
   const w = clockWorkers.get(document.getElementById('tcWorker').value), box = document.getElementById('tcWorkerClock');
-  if (!w) { box.textContent = 'Select a worker.'; return; }
-  box.textContent = 'Loading current clock…';
+  if (!w) { box.innerHTML = iphoneFrame('', '<p class="ph-msg">Select a worker.</p>'); return; }
+  box.innerHTML = iphoneFrame(w.name, '<p class="ph-msg">Loading current clock…</p>');
   try {
     const res = await fetchWithTimeout('/api/time-clock?' + new URLSearchParams({worker: w.key, name: w.name, phone: w.phone}), {}, 20000);
     const data = await res.json(); if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
     if (generation !== clockPreviewRequest) return;
-    const state = data.workerState, open = state.open;
-    box.innerHTML = `<b>${escapeAttr(w.name)} — ${open ? 'ON THE CLOCK' : 'OFF THE CLOCK'}</b><p>Server clock state used by the phone app. Checked ${escapeAttr(new Date(data.at).toLocaleString())}. The phone needs a connection and refresh to receive changes.</p>${open ? `<p>${escapeAttr(open.jobAddress)} · Since ${escapeAttr(new Date(open.clockIn.at).toLocaleString())} · ${tcHm(Date.now() - Date.parse(open.clockIn.at))}<br>Last phone location: ${escapeAttr(new Date(open.lastAt).toLocaleString())}</p>` : ''}<details><summary>Recent phone clock history (up to 10 shifts from 36 hours)</summary>${state.recent.map(r => `<p>${escapeAttr(r.jobAddress)} · ${escapeAttr(new Date(r.clockIn.at).toLocaleString())} → ${r.clockOut ? escapeAttr(new Date(r.clockOut.at).toLocaleString()) : 'Open'}</p>`).join('') || 'No recent clock records.'}</details>`;
-  } catch (e) { if (generation === clockPreviewRequest) box.textContent = 'Current phone clock unavailable: ' + e.message; }
+    box.innerHTML = phoneClockHtml(w, data);
+  } catch (e) { if (generation === clockPreviewRequest) box.innerHTML = iphoneFrame(w.name, `<p class="ph-msg">Current phone clock unavailable: ${escapeAttr(e.message)}</p>`); }
 }
 document.getElementById('tcWorker').onchange = showWorkerClock;
 document.getElementById('tcWorkerRefresh').onclick = showWorkerClock;

@@ -52,12 +52,12 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
         assert.equal(await page.locator('#healthViewTab').evaluate(el=>el.nextElementSibling.id),'adminViewTab');
         await page.click('#healthViewTab');await page.waitForSelector('.health-card[data-status=pass]');
         assert.match(await page.locator('#healthStatus').innerText(),/10 passed/);
-        await page.locator('[data-health-select][value=selftest]').check();await page.click('#healthSelected');
+        await page.click('[data-health-run=selftest]');
         await page.waitForFunction(()=>document.getElementById('healthStatus').textContent.includes('1 passed'));
-        await page.click('[data-health-run=ghl]');await page.waitForSelector('[data-health-run=ghl]:enabled');
+        await page.click('#healthLive');await page.waitForSelector('#healthLive:enabled');
         assert.equal(healthRequests,3);
         await page.click('#healthBrowser');await page.waitForFunction(()=>document.getElementById('healthBrowserResults').textContent.includes('/driver/icon-512.png'));
-        assert.match(await page.locator('#healthBrowserResults').innerText(),/PASS.*\/driver\/sw.js/);
+        assert.match(await page.locator('#healthBrowserResults').innerText(),/\/driver\/sw.js[\s\S]*PASS/);
         const download=page.waitForEvent('download');await page.click('#healthExport');assert.match((await download).suggestedFilename(),/a2z-health/);
         await page.evaluate(()=>window.dispatchEvent(new Event('error')));assert.match(await page.locator('#healthErrors').innerText(),/Browser script/);
         await page.click('#healthClear');assert.match(await page.locator('#healthErrors').innerText(),/No errors/);
@@ -69,8 +69,13 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
       }else{assert.equal(await page.locator('#healthViewTab').isVisible(),false);assert.equal(healthRequests,0);}
       await page.click('#laborViewTab');await page.click('#timeClockViewBtn');await page.waitForSelector('[data-tc-job]');
       await page.locator('[data-tc-job] > summary').click();
-      await page.selectOption('#tcWorker','phone:5550000002');await page.waitForFunction(()=>document.getElementById('tcWorkerClock').textContent.includes('OFF THE CLOCK'));
-      await page.selectOption('#tcWorker',shift.workerKey);await page.waitForFunction(()=>document.getElementById('tcWorkerClock').textContent.includes('ON THE CLOCK'));
+      // Phone clock preview lives in Admin > Field App Access; viewers never get it.
+      if(role!=='viewer'){
+        await page.evaluate(v=>{const s=document.getElementById('tcWorker');s.value=v;s.dispatchEvent(new Event('change'));},'phone:5550000002');await page.waitForFunction(()=>document.getElementById('tcWorkerClock').textContent.includes('OFF THE CLOCK'));
+        await page.evaluate(v=>{const s=document.getElementById('tcWorker');s.value=v;s.dispatchEvent(new Event('change'));},shift.workerKey);await page.waitForFunction(()=>document.getElementById('tcWorkerClock').textContent.includes('ON THE CLOCK'));
+        assert.equal(await page.locator('#tcWorkerClock .iphone').count(),1);
+        assert.equal(await page.locator('#timeClockView #tcWorker').count(),0);
+      }
       if(role==='viewer'){assert.equal(await page.locator('[data-clock-edit]').count(),0);}
       else{
         await page.click('[data-clock-edit][data-op=adjust]');await page.waitForSelector('dialog[open]');
