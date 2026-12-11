@@ -23,7 +23,9 @@ export function coreDb() {
   if (!coreClient) {
     const url = process.env.CORE_DB_URL;
     if (!url) throw new Error('CORE_DB_URL is missing (core state needs it)');
-    coreClient = postgres(url, { max: 2, prepare: false, idle_timeout: 20, connect_timeout: 10 });
+    // postgres.js 3.x counts queued queries after the active query: zero disables
+    // pipelining. Supabase transaction pooling can stall parallel schedule reads.
+    coreClient = postgres(url, { max: 2, prepare: false, max_pipeline: 0, idle_timeout: 20, connect_timeout: 10 });
   }
   return coreClient;
 }
