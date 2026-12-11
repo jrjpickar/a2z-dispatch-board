@@ -17,6 +17,8 @@ import { canUseDriverWorksheet, driverRoutePrefix, isDriverRouteShift, routeCloc
 import { sendClockRun, autoClose } from '../../lib/clock-runs.mjs';
 import { AUTO_CLOSE_MS, clockRules, cleanReading, judge, jobPin, cachedPin, jobIsToday, cleanSummary, cleanSignature, clockPayload, resolveJobAddress, shiftView, pacificDay, hoursBetween, PING_MIN_MS, TRAIL_MAX } from '../../lib/field-clock.mjs';
 
+import { workerClockState as state } from '../../lib/field-clock-state.mjs';
+
 const asJson = v => typeof v === 'string' ? JSON.parse(v) : v;
 const fail = e => { throw Object.assign(new StateError(e.message, e.status || 400), e.code ? { code: e.code } : {}); };
 // `keys` = every worker_key this person's shifts may be saved under (see identityKeys), so
@@ -25,11 +27,6 @@ async function openShifts(sql, keys) {
   return sql`select * from field_shifts where worker_key = any(${keys}) and clock_out is null order by created_at desc`;
 }
 async function openShift(sql, keys) { return (await openShifts(sql, keys))[0] || null; }
-async function state(sql, keys) {
-  const open = await openShift(sql, keys);
-  const today = await sql`select * from field_shifts where worker_key = any(${keys}) and created_at > now() - interval '36 hours' order by created_at desc limit 10`;
-  return { open: shiftView(open), recent: today.map(shiftView), rules: clockRules(), day: pacificDay() };
-}
 export default async function handler(request, context) {
   try {
     const identity = driverIdentityFromRequest(request);
@@ -131,8 +128,8 @@ export default async function handler(request, context) {
       const loc = { at, ...judge(reading, cached.pin, rules), requestId };
       const trail = [...(asJson(open.trail) || []), { at, lat: loc.lat, lng: loc.lng, status: loc.status, dist: loc.dist }].slice(-TRAIL_MAX);
       const [row] = await sql`update field_shifts set job_address = ${jobAddress}, clock_out = ${sql.json(loc)}, summary = ${sql.json({ ...summary, at })}, signature = ${signature}, last_loc = ${sql.json(loc)}, trail = ${sql.json(trail)}, updated_at = now()
-        where id = ${open.id} and clock_out is null returning *`;
-      if (!row) throw new StateError("You're not clocked in. Refresh the app.", 409);
+        where id = ${open.id} and clock_out is null and clock_in = ${sql.json(asJson(open.clock_in))} returning *`;
+      if (!row) throw new StateError("Your shift changed. Refresh the app before clocking out.", 409);
       sendClockRun(sql, 'clockOut', row, context, cached.known);
       return json({ ok: true, clockOut: { at, status: loc.status, dist: loc.dist }, hoursWorked: clockPayload('clockOut', { ...row, clock_in: asJson(row.clock_in), clock_out: loc, summary: asJson(row.summary) }).hoursWorked, ...(await state(sql, keys)) });
     }

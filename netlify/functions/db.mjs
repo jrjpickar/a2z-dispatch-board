@@ -224,6 +224,7 @@ async function createSchema(sql) {
   await sql`alter table dispatch_effects add column if not exists payload jsonb`;
   // Held sends (undo window on Completed/Cancelled): status 'scheduled' until due_at, or 'cancelled' by Undo.
   await sql`alter table dispatch_effects add column if not exists due_at timestamptz`;
+  await sql`alter table dispatch_effects add column if not exists send_at timestamptz`;
   // One-time (Jesse, 1.8): acknowledge every Make/GHL problem that existed before
   // this deploy so the senior admin problems list starts clean.
   const [acked] = await sql`select 1 as ok from dispatch_settings where key = 'migration:ack-problems-1.8'`;
@@ -267,6 +268,12 @@ async function createSchema(sql) {
   await sql`create unique index if not exists field_shifts_one_open on field_shifts (worker_key) where clock_out is null`;
   await sql`create index if not exists field_shifts_worker_idx on field_shifts (worker_key, created_at desc)`;
   await sql`create index if not exists field_shifts_created_idx on field_shifts (created_at)`;
+  await sql`create table if not exists time_clock_audit (
+    request_id text primary key, fingerprint text not null, shift_id text not null,
+    actor_id text not null, actor_name text not null, reason text not null, operation text not null,
+    before_data jsonb not null, after_data jsonb not null, effect_id text, at timestamptz not null default now()
+  )`;
+  await sql`create index if not exists time_clock_audit_shift_idx on time_clock_audit (shift_id, at desc)`;
   // Field app sign in activity (lib/field-signins.mjs), shown under Admin > Field App Access.
   await sql`create table if not exists field_app_signins (
     id bigserial primary key, at timestamptz not null default now(), driver_key text not null default '', name text not null default '',

@@ -1995,6 +1995,21 @@
 .crew-text-plan{margin:6px 0}.crew-text-plan select,.crew-text-plan input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--border);border-radius:4px;padding:4px}
 .crew-text-custom:not([hidden]){display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
 .crew-assign-panel.no-text :is(.crew-text-plan,.crew-worker-text-plan){display:none}
+
+  .health-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; margin:16px 0; }
+  .health-card { background:var(--card); padding:16px; border:1px solid var(--line,#ccc); border-radius:10px; overflow-wrap:anywhere; }
+  .health-card p { margin:8px 0; }
+  .health-card[data-status="fail"] { border-left:5px solid #cf4545; }
+  .health-card[data-status="warn"] { border-left:5px solid #bc7b15; }
+  .health-card[data-status="pass"] { border-left:5px solid #329253; }
+  .clock-dialog { max-width:600px; width:calc(100% - 30px); background:var(--card,#fff); color:var(--ink,#222); border:1px solid #888; border-radius:12px; padding:24px; }
+  #healthDispatchView .btn-ghost, #tcWorkerRefresh, .clock-dialog .btn-ghost { color:var(--ink); border-color:var(--border); background:var(--card); }
+  .clock-dialog input,.clock-dialog textarea { background:var(--card); color:var(--ink); border:1px solid var(--border); padding:8px; }
+  .clock-dialog::backdrop { background:#0008; }
+  .clock-dialog label { display:block; margin:12px 0; }
+  .clock-dialog input,.clock-dialog textarea { display:block; width:100%; box-sizing:border-box; }
+  .clock-audit { font-size:12px; margin:8px 0; overflow-wrap:anywhere; }
+  #tcWorkerClock { padding:12px 0; }
 </style>
 
 <style>
@@ -2138,6 +2153,7 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
   <button class="dispatch-view-tab" id="logisticsViewTab" data-view="logistics" role="tab" aria-selected="false">Logistics</button>
   <button class="dispatch-view-tab" id="scheduleViewTab" data-view="schedule" role="tab" aria-selected="false">Schedule</button>
   <button class="dispatch-view-tab" id="completedViewTab" data-view="completed" role="tab" aria-selected="false">Completed</button>
+  <button class="dispatch-view-tab" id="healthViewTab" data-view="health" role="tab" aria-selected="false" hidden>Health</button>
   <button class="dispatch-view-tab" id="adminViewTab" data-view="admin" role="tab" aria-selected="false" hidden>Admin</button>
 </div>
 
@@ -2272,6 +2288,9 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
           <button type="button" class="btn-ghost eod-day-btn" id="tcRefresh">Refresh</button>
         </div>
       </div>
+      <div class="completed-tools"><label for="tcWorker">Worker phone clock</label><select id="tcWorker"><option value="">Select worker</option></select><button type="button" class="btn-ghost" id="tcWorkerRefresh">View current clock</button></div>
+      <div id="tcWorkerClock" role="status" aria-live="polite"></div>
+      <p id="tcFetchStatus" role="status"></p>
       <div class="eod-done-stats tc-stats" id="tcStats"></div>
       <div id="tcJobs"><div class="job-log-msg">Loading...</div></div>
     </div>
@@ -2307,6 +2326,17 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
       <tbody id="completedBody"></tbody>
     </table>
   </div>
+</div>
+
+<div class="dispatch-view" id="healthDispatchView" hidden style="padding:20px">
+  <div class="psv-head"><div><h2>System Health</h2><p>Senior admin diagnostics. Results are a snapshot, not a guarantee that every possible failure is covered.</p></div></div>
+  <p>Safe checks do not send messages, create jobs or change worker punches. The database write test rolls back. Run live GHL, SMS provider and address lookup checks separately to check upstream access.</p>
+  <div class="completed-tools"><button type="button" class="btn-ghost" id="healthRefresh">Run all safe checks</button><button type="button" class="btn-ghost" id="healthSelected">Run selected checks</button><button type="button" class="btn-ghost" id="healthBrowser">Test browser and app files</button><button type="button" class="btn-ghost" id="healthExport">Download diagnostic report</button></div>
+  <p id="healthStatus" role="status" aria-live="polite">Select a test to begin.</p>
+  <div id="healthChecks" class="health-grid"></div>
+  <h3>Browser and app checks</h3><div id="healthBrowserResults">Not tested in this session.</div>
+  <h3>Errors observed in this tab</h3><p>Only error type, API route and HTTP status are retained in memory (up to 50). No request bodies, credentials or worker details are captured. Server and phone errors are checked from saved records above.</p><button type="button" class="btn-ghost" id="healthClear">Clear this tab's errors</button><div id="healthErrors"></div>
+  <details><summary>Checks requiring an actual phone or provider</summary><ul><li>On the selected worker's phone, test GPS permission denied, Precise Location off, location services off, app closed, no signal, and reconnect.</li><li>Use a test worker and job to verify a real clock in, signed clock out, overtime approval, duplicate tap, expired login and revoked access.</li><li>Use provider test accounts to verify SMS receipt, Make scenario branches, payroll mappings, GHL permissions, rate limits and outages. These are not triggered by safe checks.</li><li>Inspect Netlify logs for server exceptions, deployment failures, storage quota and scheduled function failures. Browser checks cannot read hosting logs.</li><li>Time adjustments are board records. Reconcile previously sent payroll / Make / accounting records separately. Manual clock-out queues a normal clock-out webhook.</li></ul></details>
 </div>
 
 <div class="dispatch-view" id="adminDispatchView" hidden>
@@ -3322,7 +3352,14 @@ function buildStopsPayload(editor, firstStop) {
 function fetchWithTimeout(url, options, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+  const route = (() => { try { const u = new URL(url, location.href); return u.origin === location.origin && /^\/api\/[a-z-]+$/.test(u.pathname) ? u.pathname : ''; } catch { return ''; } })();
+  return fetch(url, { ...options, signal: controller.signal }).then(res => {
+    if (!res.ok && route) healthEvent('API response error', route, res.status);
+    return res;
+  }, error => {
+    if (route) healthEvent(error.name === 'AbortError' ? 'API timeout' : 'API network error', route);
+    throw error;
+  }).finally(() => clearTimeout(timer));
 }
 
 /* Production mode: no mock fallback. Backend failures are shown visibly. */
@@ -7664,11 +7701,12 @@ function tcStatusLabel(p, prefix) {
   if (p.status === 'onsite') return prefix ? 'On site now' : `On site (${tcDist(p.dist)})`;
   if (p.status === 'near') return `Near site (${tcDist(p.dist)})`;
   if (p.status === 'away') return (prefix ? 'Off site: ' : '') + tcDist(p.dist) + ' away';
-  return 'Location saved';
+  return p.status === 'manual' ? 'Manual time; no GPS reading' : 'Location saved';
 }
 function tcLocCell(s, which) {
   const p = which === 'in' ? s.clockIn : s.clockOut;
   if (!p) return '<span class="eod-muted">-</span>';
+  if (p.status === 'manual') return '<span class="tc-chip flag">Manual time; no GPS reading</span>';
   const rough = p.acc > 300 ? ` · accurate to ${Math.round(p.acc / 10) * 10} ft` : '';
   return `<span class="tc-chip ${escapeAttr(p.status)}"><i></i>${escapeAttr(tcStatusLabel(p))}</span><div class="tc-detail"><button type="button" class="tc-map-btn" data-tc-map="${escapeAttr(s.id)}">Map</button>${escapeAttr(rough)}</div>`;
 }
@@ -7726,7 +7764,9 @@ async function loadTimeClock() {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || 'HTTP ' + res.status);
     tcData = body;
+    document.getElementById('tcFetchStatus').textContent = 'Updated ' + new Date().toLocaleTimeString() + '. Phone locations can be older; check each last update.';
   } catch (error) {
+    document.getElementById('tcFetchStatus').textContent = 'Refresh failed: ' + error.message + '. Displayed records may be stale.';
     if (!tcData || tcData.day !== day) document.getElementById('tcJobs').innerHTML = `<div class="job-log-msg">Couldn't load the time clock: ${escapeAttr(error.message)}</div>`;
     tcLoading = false; return;
   }
@@ -7747,6 +7787,7 @@ function renderTimeClockView() {
   if (!tcData || tcData.day !== day) { document.getElementById('tcJobs').innerHTML = '<div class="job-log-msg">Loading...</div>'; return; }
   const words = document.getElementById('jobSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const all = tcGroups(day);
+  populateClockWorkers(all);
   const groups = all.filter(g => { const hay = [g.name, g.client, g.id, ...g.crew, ...g.shifts.map(s => s.workerName)].join(' ').toLowerCase(); return words.every(w => hay.includes(w)); })
     .sort((a, b) => (b.shifts.some(s => !s.clockOut) - a.shifts.some(s => !s.clockOut)) || (b.shifts.length - a.shifts.length) || a.name.localeCompare(b.name));
   const shifts = all.flatMap(g => g.shifts);
@@ -7768,7 +7809,7 @@ function renderTimeClockView() {
       const hours = s.clockOut ? `${tcHours(s.clockIn.at, s.clockOut.at)} h` : `<span class="tc-chip live"><i></i>${tcHm(Date.now() - Date.parse(s.clockIn.at))}</span>`;
       const outCell = s.clockOut ? escapeAttr(tcFmt(s.clockOut.at)) + (s.clockOut.auto ? '<div><span class="tc-chip flag"><i></i>Never clocked out</span></div>' : '') : tcPastEnd(s, g.job) ? '<span class="tc-chip flag"><i></i>No clock out</span>' : '<span class="eod-muted">On the clock</span>';
       const sum = s.summary ? `<tr class="tc-sum"><td colspan="7"><div class="tc-sumbox"><div><span class="k">Work done</span>${escapeAttr(s.summary.work)}${s.summary.lang === 'es' ? ' <span class="eod-muted">(Spanish)</span>' : ''}</div>${s.summary.notes ? `<div class="note"><span class="k">For dispatch</span>${escapeAttr(s.summary.notes)}</div>` : ''}${tcSignOff(s)}</div></td></tr>` : '';
-      return `<tr${s.summary ? ' class="tc-has-sum"' : ''}><td><b>${escapeAttr(s.workerName)}</b>${pacificDayOf(s.clockIn.at) !== day ? `<div class="eod-muted">since ${escapeAttr(new Date(s.clockIn.at).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }))}</div>` : ''}</td>
+      return `<tr${s.summary ? ' class="tc-has-sum"' : ''}><td><b>${escapeAttr(s.workerName)}</b>${clockAdminButtons(s)}${pacificDayOf(s.clockIn.at) !== day ? `<div class="eod-muted">since ${escapeAttr(new Date(s.clockIn.at).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }))}</div>` : ''}</td>
         <td class="mono">${escapeAttr(tcFmt(s.clockIn.at))}</td><td class="mono">${outCell}</td><td class="mono">${hours}</td>
         <td>${tcLocCell(s, 'in')}</td><td>${tcLiveCell(s)}</td><td>${tcLocCell(s, 'out')}</td></tr>${sum}`;
     }).join('') + missing.map(n => `<tr><td><b>${escapeAttr(n)}</b></td><td class="mono">-</td><td class="mono">-</td><td class="mono">-</td><td colspan="3"><span class="tc-chip"><i></i>Not clocked in</span></td></tr>`).join('');
@@ -10190,6 +10231,7 @@ document.getElementById('submitContainerBook').addEventListener('click', async (
 });
 
 document.querySelectorAll('.dispatch-view-tab').forEach(tab => tab.addEventListener('click', () => {
+  if (tab.dataset.view === 'health' && !currentSession.isSenior) return;
   const view = tab.dataset.view, logistics = view === 'logistics';
   document.querySelectorAll('.dispatch-view-tab').forEach(btn => { btn.classList.toggle('active', btn === tab); btn.setAttribute('aria-selected', btn === tab ? 'true' : 'false'); });
   document.getElementById('laborDispatchView').hidden = view !== 'labor';
@@ -10198,6 +10240,8 @@ document.querySelectorAll('.dispatch-view-tab').forEach(tab => tab.addEventListe
   document.getElementById('completedDispatchView').hidden = view !== 'completed';
   if (view === 'completed') { renderCompletedView(); if (!closedJobsLoaded) loadClosedJobs(); }
   document.getElementById('adminDispatchView').hidden = view !== 'admin';
+  document.getElementById('healthDispatchView').hidden = view !== 'health';
+  if (view === 'health') loadHealth();
   // Logistics books containers only (its own + Book Container button).
   document.getElementById('newJobBtn').style.display = logistics ? 'none' : '';
   if (logistics && !logisticsLoaded) loadLogistics();
@@ -10212,6 +10256,7 @@ document.getElementById('refreshBtn').addEventListener('click', async event => {
   button.disabled = true;
   try {
     if (!document.getElementById('logisticsDispatchView').hidden) return await loadLogistics();
+    if (!document.getElementById('healthDispatchView').hidden) return await loadHealth();
     // renderAdminView already refreshes drivers; do not fetch that roster twice.
     if (!document.getElementById('adminDispatchView').hidden) return await renderAdminView(true);
     const closed = !document.getElementById('completedDispatchView').hidden || (boardEodMode && !document.getElementById('laborDispatchView').hidden);
@@ -11015,6 +11060,15 @@ function applySession(info) {
   // Inside GHL the sign-in follows the GHL user; Switch user is only for the picker.
   document.getElementById('switchUserBtn').hidden = !currentSession.signedIn || currentSession.via === 'ghl_sso';
   document.getElementById('signinIdBtn').hidden = !currentSession.signedIn;
+  const healthTab = document.getElementById('healthViewTab');
+  healthTab.hidden = !currentSession.isSenior;
+  if (!currentSession.isSenior) {
+    document.getElementById('healthChecks').replaceChildren();
+    document.getElementById('healthBrowserResults').textContent = 'Not tested in this session.';
+    healthReport = null;
+    browserHealth = [];
+    if (healthTab.classList.contains('active')) document.getElementById('laborViewTab').click();
+  }
   const adminTab = document.getElementById('adminViewTab');
   adminTab.hidden = !(currentSession.isAdmin || currentSession.needsAdminUnlock);
   if (adminTab.hidden && adminTab.classList.contains('active')) document.getElementById('laborViewTab').click();
@@ -12517,6 +12571,144 @@ initSession().catch(err => console.warn('Sign-in check failed:', err)).finally((
 });
 schedulePoll(15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastActivity = Date.now(); schedulePoll(300); } });
+
+// Senior-only diagnostics. The API separately enforces senior authorization.
+let healthReport = null, healthBusy = false, browserHealth = [], clockWorkers = new Map();
+const healthEvents = [];
+function healthEvent(kind, route = '', status = '') {
+  healthEvents.unshift({ at: new Date().toISOString(), kind, route, status });
+  healthEvents.length = Math.min(healthEvents.length, 50);
+  renderHealthErrors();
+}
+function renderHealthErrors() {
+  const el = document.getElementById('healthErrors');
+  if (el) el.textContent = healthEvents.length ? healthEvents.map(e => `${e.at} · ${e.kind} ${e.route} ${e.status}`).join('\n') : 'No errors observed in this tab.';
+  if (el) el.style.whiteSpace = 'pre-wrap';
+}
+window.addEventListener('error', () => healthEvent('Browser script or resource error'));
+window.addEventListener('unhandledrejection', () => healthEvent('Unhandled asynchronous error'));
+function renderHealth() {
+  if (!currentSession.isSenior || !healthReport) return;
+  const results = new Map(healthReport.checks.map(c => [c.id, c]));
+  const selected = new Set([...document.querySelectorAll('[data-health-select]:checked')].map(el => el.value));
+  document.getElementById('healthChecks').innerHTML = healthReport.catalog.map(def => {
+    const r = results.get(def.id);
+    return `<div class="health-card" data-status="${escapeAttr(r?.status || 'untested')}"><label><input type="checkbox" data-health-select value="${escapeAttr(def.id)}"${selected.has(def.id) ? ' checked' : ''}> <b>${escapeAttr(def.title)}</b></label><p>${escapeAttr(def.help)}</p><p><b>${escapeAttr(r?.status?.toUpperCase() || 'NOT TESTED')}</b> ${escapeAttr(r?.detail || '')}</p>${r ? `<small>${escapeAttr(r.checkedAt || healthReport.at)} · ${r.ms || 0} ms</small>` : ''}<p><button type="button" class="btn-ghost" data-health-run="${escapeAttr(def.id)}">Run this check</button></p></div>`;
+  }).join('');
+  renderHealthErrors();
+}
+async function loadHealth(ids) {
+  if (!currentSession.isSenior || healthBusy) return;
+  healthBusy = true;
+  document.getElementById('healthStatus').textContent = 'Running checks…';
+  document.querySelectorAll('#healthDispatchView button').forEach(b => b.disabled = true);
+  try {
+    const response = await fetchWithTimeout('/api/health', ids ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checks: ids }) } : {}, 60000);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'HTTP ' + response.status);
+    if (!currentSession.isSenior) return;
+    const merged = new Map((healthReport?.checks || []).map(c => [c.id, c]));
+    data.checks.forEach(c => merged.set(c.id, { ...c, checkedAt: data.at }));
+    healthReport = { ...data, checks: [...merged.values()] };
+    renderHealth();
+    const counts = data.checks.reduce((o, c) => (o[c.status] = (o[c.status] || 0) + 1, o), {});
+    document.getElementById('healthStatus').textContent = `Finished ${new Date(data.at).toLocaleString()}: ${counts.pass || 0} passed, ${counts.warn || 0} warnings, ${counts.fail || 0} failed. Each check shows its own last-run time.`;
+  } catch (e) { document.getElementById('healthStatus').textContent = 'Checks could not finish: ' + e.message + '. Previous results may be stale.'; }
+  finally { healthBusy = false; document.querySelectorAll('#healthDispatchView button').forEach(b => b.disabled = false); }
+}
+document.getElementById('healthRefresh').onclick = () => loadHealth();
+document.getElementById('healthSelected').onclick = () => {
+  const ids = [...document.querySelectorAll('[data-health-select]:checked')].map(el => el.value);
+  if (ids.length) loadHealth(ids); else document.getElementById('healthStatus').textContent = 'Select at least one check.';
+};
+document.getElementById('healthChecks').onclick = e => { const b = e.target.closest('[data-health-run]'); if (b) loadHealth([b.dataset.healthRun]); };
+document.getElementById('healthClear').onclick = () => { healthEvents.length = 0; renderHealthErrors(); };
+document.getElementById('healthBrowser').onclick = async () => {
+  if (!currentSession.isSenior) return;
+  const button = document.getElementById('healthBrowser'); button.disabled = true;
+  browserHealth = [];
+  const add = (title, ok, detail) => browserHealth.push({ title, status: ok ? 'pass' : 'warn', detail, at: new Date().toISOString() });
+  add('Network', navigator.onLine, navigator.onLine ? 'Browser reports online. API checks verify the server.' : 'Browser reports offline.');
+  add('Secure context', window.isSecureContext, 'Phone GPS needs HTTPS.');
+  add('Location API', !!navigator.geolocation, 'This checks this computer. Test GPS permission on the actual worker phone.');
+  add('Service worker API', 'serviceWorker' in navigator, 'Field app install support.');
+  try { const key = 'a2z-health-' + Date.now(); localStorage.setItem(key, 'test'); const ok = localStorage.getItem(key) === 'test'; localStorage.removeItem(key); add('Local storage', ok, 'Write, read and removal checked.'); } catch { add('Local storage', false, 'Storage blocked or unavailable.'); }
+  for (const [url, type] of [['/driver/', 'text/html'], ['/driver/manifest.webmanifest', 'json'], ['/driver/sw.js', 'javascript'], ['/driver/icon-192.png', 'image/png'], ['/driver/icon-512.png', 'image/png']]) {
+    try {
+      const r = await fetchWithTimeout(url, { cache: 'no-store' }, 10000);
+      const content = r.headers.get('content-type') || '';
+      let ok = r.ok && content.includes(type);
+      if (ok && type === 'json') { const m = await r.json(); ok = !!m.start_url && Array.isArray(m.icons) && m.icons.length > 0; }
+      add(url, ok, `HTTP ${r.status}; ${content || 'no content type'}`);
+    } catch { add(url, false, 'Could not load. Check deploy routing or network.'); }
+  }
+  if (currentSession.isSenior) document.getElementById('healthBrowserResults').textContent = browserHealth.map(r => `${r.status.toUpperCase()} · ${r.title}: ${r.detail}`).join('\n');
+  document.getElementById('healthBrowserResults').style.whiteSpace = 'pre-wrap';
+  button.disabled = false;
+};
+document.getElementById('healthExport').onclick = () => {
+  if (!currentSession.isSenior) return;
+  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), server: healthReport, browser: browserHealth, errors: healthEvents }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'a2z-health-' + localIsoDate() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+function clockAdminButtons(s) {
+  const audit = (tcData.audit || []).filter(a => a.shift_id === s.id);
+  const detail = audit.length ? `<details class="clock-audit"><summary>${audit.length} manual change(s)</summary>${audit.map(a => `<p>${escapeAttr(new Date(a.at).toLocaleString())} · ${escapeAttr(a.actor_name)} · ${escapeAttr(a.reason)}<br>Before: ${escapeAttr(a.before_data.clockIn.at)} → ${escapeAttr(a.before_data.clockOut?.at || 'Open')}<br>After: ${escapeAttr(a.after_data.clockIn.at)} → ${escapeAttr(a.after_data.clockOut?.at || 'Open')}</p>`).join('')}</details>` : '';
+  return `${currentSession.isAdmin ? `<div><button type="button" class="tc-map-btn" data-clock-edit="${escapeAttr(s.id)}" data-op="adjust">Adjust time</button>${!s.clockOut ? ` <button type="button" class="tc-map-btn" data-clock-edit="${escapeAttr(s.id)}" data-op="clockOut">Clock out manually</button>` : ''}</div>` : ''}${s.summary?.manual ? '<div class="tc-chip flag">Manual clock-out · no worker sign-off</div>' : ''}${detail}`;
+}
+function populateClockWorkers(groups) {
+  const old = document.getElementById('tcWorker').value;
+  clockWorkers = new Map();
+  for (const w of adminBoardWorkers()) { const key = fieldAppKeyFor(w); clockWorkers.set(key, { key, name: w.name, phone: w.phone || '' }); }
+  for (const s of tcData.shifts || []) clockWorkers.set(s.workerKey, { key: s.workerKey, name: s.workerName, phone: s.workerPhone });
+  for (const g of groups) for (const name of g.crew) if (![...clockWorkers.values()].some(w => w.name.toLowerCase() === name.toLowerCase())) clockWorkers.set('name:' + name.toLowerCase(), {key: 'name:' + name.toLowerCase(), name, phone: ''});
+  document.getElementById('tcWorker').innerHTML = '<option value="">Select worker</option>' + [...clockWorkers.values()].sort((a,b) => a.name.localeCompare(b.name)).map(w => `<option value="${escapeAttr(w.key)}">${escapeAttr(w.name)}${w.phone ? ' · ' + escapeAttr(w.phone) : ''}</option>`).join('');
+  if (clockWorkers.has(old)) document.getElementById('tcWorker').value = old;
+}
+let clockPreviewRequest = 0;
+async function showWorkerClock() {
+  const generation = ++clockPreviewRequest;
+  const w = clockWorkers.get(document.getElementById('tcWorker').value), box = document.getElementById('tcWorkerClock');
+  if (!w) { box.textContent = 'Select a worker.'; return; }
+  box.textContent = 'Loading current clock…';
+  try {
+    const res = await fetchWithTimeout('/api/time-clock?' + new URLSearchParams({worker: w.key, name: w.name, phone: w.phone}), {}, 20000);
+    const data = await res.json(); if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+    if (generation !== clockPreviewRequest) return;
+    const state = data.workerState, open = state.open;
+    box.innerHTML = `<b>${escapeAttr(w.name)} — ${open ? 'ON THE CLOCK' : 'OFF THE CLOCK'}</b><p>Server clock state used by the phone app. Checked ${escapeAttr(new Date(data.at).toLocaleString())}. The phone needs a connection and refresh to receive changes.</p>${open ? `<p>${escapeAttr(open.jobAddress)} · Since ${escapeAttr(new Date(open.clockIn.at).toLocaleString())} · ${tcHm(Date.now() - Date.parse(open.clockIn.at))}<br>Last phone location: ${escapeAttr(new Date(open.lastAt).toLocaleString())}</p>` : ''}<details><summary>Recent phone clock history (up to 10 shifts from 36 hours)</summary>${state.recent.map(r => `<p>${escapeAttr(r.jobAddress)} · ${escapeAttr(new Date(r.clockIn.at).toLocaleString())} → ${r.clockOut ? escapeAttr(new Date(r.clockOut.at).toLocaleString()) : 'Open'}</p>`).join('') || 'No recent clock records.'}</details>`;
+  } catch (e) { if (generation === clockPreviewRequest) box.textContent = 'Current phone clock unavailable: ' + e.message; }
+}
+document.getElementById('tcWorker').onchange = showWorkerClock;
+document.getElementById('tcWorkerRefresh').onclick = showWorkerClock;
+const clockLocal = iso => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+document.getElementById('tcJobs').addEventListener('click', e => {
+  const b = e.target.closest('[data-clock-edit]'); if (!b || !currentSession.isAdmin) return;
+  const shift = tcData.shifts.find(s => s.id === b.dataset.clockEdit); if (!shift) return;
+  const defaultOutAt = shift.clockOut?.at || new Date().toISOString();
+  const out = b.dataset.op === 'clockOut', dialog = document.createElement('dialog'); dialog.className = 'clock-dialog';
+  dialog.innerHTML = `<form><h3>${out ? 'Clock out manually' : 'Adjust recorded time'}: ${escapeAttr(shift.workerName)}</h3><p>Times use this computer's timezone: <b>${escapeAttr(Intl.DateTimeFormat().resolvedOptions().timeZone)}</b>. A reason and before/after audit are saved.</p><label>Clock in<input name="cin" type="datetime-local" required value="${clockLocal(shift.clockIn.at)}"${out ? ' disabled' : ''}></label>${out || shift.clockOut ? `<label>Clock out<input name="cout" type="datetime-local" required value="${clockLocal(defaultOutAt)}"></label>` : '<p>This shift stays open.</p>'}<label>Reason<textarea name="reason" minlength="5" maxlength="500" required></textarea></label><p>${out ? 'Saves a manual clock-out without a worker signature or GPS reading, and queues the clock-out webhook.' : 'Updates the board and phone clock state. Reconcile previously sent payroll, Make and accounting records separately. The original sign-off stays in the record.'}</p><p class="clock-edit-error" role="alert"></p><button type="button" class="btn-ghost" data-cancel>Cancel</button> <button type="submit" class="btn-ghost">Save change</button></form>`;
+  document.body.append(dialog); dialog.showModal();
+  dialog.addEventListener('close', () => dialog.remove()); dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+  const form = dialog.querySelector('form');
+  let pendingBody = null;
+  form.onsubmit = async ev => {
+    ev.preventDefault(); const save = form.querySelector('[type=submit]'), error = form.querySelector('.clock-edit-error'); save.disabled = true;
+    try {
+      const iso = input => { const value = new Date(input.value).toISOString(); if (clockLocal(value) !== input.value) throw new Error('This time does not exist due to a daylight-saving change. Choose a valid time.'); return value; };
+      const clockInAt = out || clockLocal(shift.clockIn.at) === form.elements.cin.value ? shift.clockIn.at : iso(form.elements.cin);
+      const clockOutAt = form.elements.cout ? (clockLocal(defaultOutAt) === form.elements.cout.value ? defaultOutAt : iso(form.elements.cout)) : null;
+      const fields = {op: out ? 'clockOut' : 'adjust', shiftId: shift.id, revision: shift.revision, clockInAt, clockOutAt, reason: form.elements.reason.value};
+      if (!pendingBody || JSON.stringify(fields) !== JSON.stringify(pendingBody.fields)) pendingBody = { fields, requestId: crypto.randomUUID() };
+      const res = await fetchWithTimeout('/api/time-clock', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...fields, requestId: pendingBody.requestId})}, 25000);
+      const body = await res.json(); if (!res.ok) throw new Error(body.error || 'HTTP ' + res.status);
+      dialog.close(); showToast(out ? 'Manual clock-out saved. Webhook queued; check Health for delivery problems.' : 'Time updated. Reconcile external payroll records separately.');
+      await loadTimeClock(); if (document.getElementById('tcWorker').value) showWorkerClock();
+    } catch (e) { error.textContent = e.message; save.disabled = false; }
+  };
+});
+renderHealthErrors();
+
 </script>
 
 </body>
