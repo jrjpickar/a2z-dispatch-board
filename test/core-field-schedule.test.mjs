@@ -53,12 +53,12 @@ test('Supabase assignment, schedule edit, and removal reach the worker without a
   assert.deepEqual((await read()).jobs, []);
 });
 
-test('both Supabase clients disable named statements and pipelining for the transaction pooler', () => {
+test('both Supabase clients retain transaction-compatible driver settings', () => {
   coreSql();
   assert.equal(connections.length, 2);
   for (const options of connections) {
     assert.equal(options.prepare, false);
-    assert.equal(options.max_pipeline, 0);
+    assert.equal(options.max_pipeline, 1);
   }
 });
 test.after(() => pg.close());

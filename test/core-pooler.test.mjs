@@ -30,7 +30,7 @@ mock.module('postgres', { defaultExport: (_url, options) => {
       }
       if (bytes[0] === 88) { this.push(null); done(); return; } // Terminate
       for (let at = 0; at < bytes.length; at += bytes.readInt32BE(at + 1) + 1) {
-        if (bytes[at] === 80) { state.active++; state.peak = Math.max(state.peak, state.active); } // Parse
+        if (bytes[at] === 80 || bytes[at] === 81) { state.active++; state.peak = Math.max(state.peak, state.active); } // Parse or simple query
       }
       const copy = Buffer.from(bytes);
       pending = pending.then(async () => {
@@ -48,19 +48,34 @@ mock.module('postgres', { defaultExport: (_url, options) => {
   });
   state.socket = socket;
   transports.push(state);
-  // One connection makes simultaneous reads contend, as they do on a busy pool.
-  return postgres('postgres://test:test@localhost/test', { ...options, max: 1,
+  // Preserve production pool settings, including max: 2 for dispatch transactions.
+  return postgres('postgres://test:test@localhost/test', { ...options,
     socket: () => socket, ssl: false, fetch_types: false, onnotice() {} });
 } });
 process.env.CORE_DB_URL = 'postgres://test:test@pooler.test:6543/postgres';
 const { coreDb } = await import('../netlify/functions/db.mjs');
 const { coreSql } = await import('../lib/core-store.mjs');
 for (const [name, connect] of [['dispatch state', coreDb], ['core jobs', coreSql]]) {
-  test(`${name}: parallel reads return all rows without pipelining`, { timeout: 10000 }, async () => {
+  test(`${name}: reads, commits and rollbacks work without pipelining`, { timeout: 10000 }, async () => {
     const sql = connect(), state = transports.at(-1);
     try {
+      // Catch the production cold-start BEGIN failure before any concurrent reads.
+      assert.equal(await sql.begin(async tx => (await tx`select 1 as n`)[0].n), 1);
       const rows = await Promise.all([sql`select 1 as n`, sql`select 2 as n`, sql`select 3 as n`, sql`select 4 as n`]);
       assert.deepEqual(rows.map(r => r[0].n), [1, 2, 3, 4]);
+      await sql`create table pooler_test (n integer)`;
+      const transaction = sql.begin(async tx => {
+        await Promise.all([tx`insert into pooler_test values (1)`, tx`insert into pooler_test values (2)`]);
+        return (await tx`select count(*)::int as n from pooler_test`)[0].n;
+      });
+      const outsideRead = sql`select count(*)::int as n from pooler_test`;
+      assert.equal(await transaction, 2);
+      assert.equal((await outsideRead)[0].n, 2, 'outside read waits for commit');
+      await assert.rejects(sql.begin(async tx => {
+        await tx`insert into pooler_test values (3)`;
+        throw new Error('rollback test');
+      }), /rollback test/);
+      assert.equal((await sql`select count(*)::int as n from pooler_test`)[0].n, 2, 'rollback removes uncommitted writes');
       assert.equal(state.peak, 1, 'only one query in flight per transaction-pooler connection');
     } finally {
       await sql.end({ timeout: 1 }); state.socket.destroy(); await state.pg.close();
