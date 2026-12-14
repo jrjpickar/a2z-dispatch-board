@@ -1,0 +1,115 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Edit job log: side by side sandbox</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><style>
+  :root {
+    --grey: #9ea0a3;
+    --grey-dark: #7d7f82;
+    --grey-light: #e4e4e2;
+    --ink: #1c1d1f;
+    --ink-soft: #4a4b4d;
+    --orange: #e8622c;
+    --orange-dark: #c94f1f;
+    --orange-tint: #fbe4d8;
+    --orange-tint-soft: #fdf0e9;
+    --gold: #c9a227;
+    --gold-tint: #f5e9c4;
+    --gold-tint-soft: #faf3df;
+    --bg: #e9ebed;
+    --card: #ffffff;
+    --stripe: #f0f0ee;
+    --border: #dddddb;
+    --danger: #c0392b;
+    --radius: 3px;
+  }
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+.btn-ghost,.btn-primary{padding:6px 12px;border-radius:6px;border:1px solid #bbb;background:#fff;font:600 12px Inter,sans-serif;text-decoration:none;color:#1b1c1e;cursor:pointer}.btn-primary{background:#e8622c;color:#fff;border-color:#e8622c}
+  .jld-backdrop { position: fixed; inset: 0; z-index: 950; background: rgba(20,21,23,.6); display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px; overflow: auto; }
+  .jld-backdrop[hidden] { display: none; }
+  .jld-page { width: 100%; max-width: 860px; background: #fff; color: #1b1c1e; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.35); padding: 28px 32px 20px; font-family: 'Inter', system-ui, sans-serif; }
+  .jld-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 2px solid var(--orange); padding-bottom: 10px; margin-bottom: 16px; }
+  .jld-brand { font: 700 12px 'Inter', sans-serif; color: var(--orange); letter-spacing: .06em; }
+  .jld-title { text-align: right; } .jld-title h2 { margin: 0; font: 800 26px 'Inter', sans-serif; letter-spacing: .01em; } .jld-title small { font-style: italic; color: #555; font-size: 11px; }
+  .jld-grid { display: grid; grid-template-columns: 1.6fr 1fr; border: 1px solid #222; }
+  .jld-cell { padding: 8px 10px; border-right: 1px solid #222; border-bottom: 1px solid #222; min-width: 0; }
+  .jld-cell:nth-child(2n) { border-right: 0; } .jld-grid .jld-cell:nth-last-child(-n+2) { border-bottom: 0; }
+  .jld-label { display: block; font: 700 10px 'Inter', sans-serif; text-transform: uppercase; margin-bottom: 4px; } .jld-label i { font-weight: 400; color: #666; text-transform: none; }
+  .jld-page input, .jld-page textarea { width: 100%; border: 0; border-bottom: 1px solid #999; border-radius: 0; background: transparent; color: #1b1c1e; font: 14px 'Inter', sans-serif; padding: 4px 2px; }
+  .jld-page input:focus, .jld-page textarea:focus { outline: none; border-bottom-color: var(--orange); background: #fff7ef; }
+  .jld-page textarea { border: 1px solid #bbb; resize: vertical; min-height: 70px; }
+  .jld-band { background: var(--orange); color: #fff; font: 700 12px 'Inter', sans-serif; padding: 4px 12px; margin: 18px 0 8px; text-transform: uppercase; } .jld-band i { font-weight: 400; font-size: 10px; text-transform: none; }
+  .jld-table { width: 100%; border-collapse: collapse; } .jld-table th { background: #e8e8e8; font: 700 10px 'Inter', sans-serif; text-align: left; padding: 6px 8px; border: 1px solid #222; text-transform: uppercase; }
+  .jld-table td { border: 1px solid #222; padding: 2px 6px; vertical-align: top; } .jld-table td input { border-bottom: 0; }
+  .jld-x { border: 0; background: none; color: #999; cursor: pointer; font-size: 16px; padding: 4px; } .jld-x:hover { color: var(--danger); }
+  .jld-add { margin-top: 6px; border: 1px dashed #999; background: none; color: #555; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  .jld-total { display: flex; align-items: center; gap: 14px; border: 1px solid #222; border-top: 0; background: #e8e8e8; padding: 6px 10px; font: 700 12px 'Inter', sans-serif; }
+  .jld-total b { font-size: 18px; background: #fff; border: 1px solid #222; padding: 2px 12px; min-width: 60px; text-align: center; } .jld-total span { font: italic 400 10px 'Inter', sans-serif; color: #555; margin-left: auto; }
+  .jld-tools { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); border: 1px solid #222; }
+  .jld-tools > div { padding: 8px 10px; border-right: 1px solid #222; } .jld-tools > div:last-child { border-right: 0; }
+  .jld-tools label { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; margin: 4px 0; cursor: pointer; } .jld-tools input[type=checkbox] { width: auto; margin-top: 2px; accent-color: var(--orange); }
+  .jld-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .jld-sub { font: 700 10px 'Inter', sans-serif; text-transform: uppercase; margin: 0 0 4px; }
+  .jld-foot { position: sticky; bottom: -20px; background: #fff; box-shadow: 0 20px 0 #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid #ddd; margin-top: 18px; padding: 12px 0 4px; }
+  .jld-status { margin-right: auto; font-size: 12px; color: #555; } .jld-status.err { color: var(--danger); }
+  .jld-foot .btn-ghost { color: #555; border-color: #ccc; } .jld-foot a.btn-ghost { text-decoration: none; display: inline-flex; align-items: center; }
+  .jld-wrap { width: 100%; max-width: 860px; display: block; }
+  .jld-wrap.has-sheet { max-width: 1840px; display: grid; grid-template-columns: minmax(0, 860px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .jld-wrap .jld-page { max-width: none; }
+  .jld-sheet { position: sticky; top: 0; height: calc(100vh - 48px); display: flex; flex-direction: column; background: #fff; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.35); overflow: hidden; }
+  .jld-sheet[hidden] { display: none; }
+  .jld-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #ddd; font: 600 12px 'Inter', sans-serif; color: #1b1c1e; }
+  .jld-sheet-head a { color: var(--orange-dark); }
+  .jld-sheet iframe { flex: 1; width: 100%; border: 0; }
+  @media (max-width: 1100px) { .jld-wrap.has-sheet { grid-template-columns: minmax(0, 1fr); } .jld-sheet { position: static; height: 70vh; } }
+  @media (max-width: 760px) { .jld-page { padding: 18px 14px; } .jld-grid, .jld-two { grid-template-columns: 1fr; } .jld-cell { border-right: 0; } .jld-tools { grid-template-columns: 1fr 1fr; } .jld-tools > div { border-bottom: 1px solid #222; } }
+</style></head><body>
+<p style="position:fixed;z-index:999;top:2px;left:8px;color:#fff;font:11px sans-serif;margin:0">Sandbox: real modal markup/CSS from index.html, fake data, fake sheet.</p>
+<div class="jld-backdrop" id="jldBackdrop">
+ <div class="jld-wrap has-sheet" id="jldWrap">
+  <div class="jld-page" role="dialog" aria-modal="true" aria-labelledby="jldTitle">
+    <div class="jld-head"><div class="jld-brand">A2Z CONSTRUCTION SERVICES<br><span style="font-weight:600">CONSTRUCTION · DEMOLITION · LABOR</span></div><div class="jld-title"><h2 id="jldTitle">DAILY JOB LOG</h2><small>Registro diario de trabajo</small></div></div>
+    <div class="jld-grid">
+      <div class="jld-cell"><label class="jld-label" for="jldDate">Date / <i>Fecha</i></label><input type="date" id="jldDate"></div>
+      <div class="jld-cell"><label class="jld-label" for="jldWeekEnding">Week ending / <i>Semana termina</i></label><input type="date" id="jldWeekEnding"></div>
+      <div class="jld-cell"><label class="jld-label" for="jldCustomer">Customer / GC / <i>Cliente / Contratista</i></label><input id="jldCustomer" maxlength="200"></div>
+      <div class="jld-cell"><label class="jld-label" for="jldSuper">Superintendent / <i>Superintendente</i></label><input id="jldSuper" maxlength="120"></div>
+      <div class="jld-cell"><label class="jld-label" for="jldAddress">Job site address / <i>Direccion del trabajo</i></label><input id="jldAddress" maxlength="200"></div>
+      <div class="jld-cell"></div>
+    </div>
+    <div class="jld-band">Labor hours &amp; work performed / <i>Horas de trabajo y trabajo realizado</i></div>
+    <div class="jld-two" style="grid-template-columns:1.1fr 1fr">
+      <div>
+        <table class="jld-table"><thead><tr><th>Employee name</th><th style="width:90px">Hours</th><th style="width:30px"></th></tr></thead><tbody id="jldEmployees"></tbody></table>
+        <button type="button" class="jld-add" id="jldAddEmployee">+ Add employee</button>
+      </div>
+      <div><label class="jld-label" for="jldWork">Description of work done / <i>Descripcion del trabajo realizado</i></label><textarea id="jldWork" rows="8" maxlength="2000"></textarea></div>
+    </div>
+    <div class="jld-total" style="margin-top:8px;border-top:1px solid #222">TOTAL HOURS WORKED <b id="jldTotal">0</b><span>Reminder: 4-hour or 8-hour minimum per employee</span></div>
+    <div class="jld-band">Tools &amp; equipment used / <i>Herramientas y equipo usado</i></div>
+    <div class="jld-tools" id="jldTools"></div>
+    <div style="margin-top:6px"><label class="jld-label" for="jldToolsOther">Other tools / <i>Otro</i></label><input id="jldToolsOther" maxlength="200"></div>
+    <div class="jld-band">Expenses &amp; receipts / <i>Gastos y recibos</i></div>
+    <div class="jld-two">
+      <div><p class="jld-sub">Disposal tickets</p><table class="jld-table"><thead><tr><th>Ticket #</th><th>Disposal site</th><th style="width:90px">Amount $</th></tr></thead><tbody id="jldDisposal"></tbody></table></div>
+      <div><p class="jld-sub">Material receipts</p><table class="jld-table"><thead><tr><th>Vendor</th><th>What was purchased</th><th style="width:90px">Amount $</th></tr></thead><tbody id="jldReceipts"></tbody></table></div>
+    </div>
+    <div class="jld-band" style="background:#e8e8e8;color:#1b1c1e">Notes / issues / photos attached / <i>Notas / Problemas / Fotos adjuntas</i></div>
+    <textarea id="jldNotes" rows="4" maxlength="3000"></textarea>
+    <div class="jld-foot">
+      <span class="jld-status" id="jldStatus"></span>
+      <a class="btn-ghost" id="jldViewPdf" target="_blank" rel="noopener" data-view-pdf hidden>View PDF</a>
+      <a class="btn-ghost" id="jldDocx" download hidden>Word .docx</a>
+      <button type="button" class="btn-ghost" id="jldClose">Close</button>
+      <button type="button" class="btn-ghost" id="jldSave">Save</button>
+      <button type="button" class="btn-primary" id="jldGenerate">Generate PDF</button>
+    </div>
+  </div>
+  <aside class="jld-sheet" id="jldSheet">
+    <div class="jld-sheet-head"><span>EOD sheet (Google Sheet), editable here</span><a id="jldSheetOpen" target="_blank" rel="noopener">Open in new tab</a></div>
+    <iframe id="jldSheetFrame" srcdoc="<style>body{margin:0;font:12px Arial}.t{border-collapse:collapse;width:100%}td,th{border:1px solid #d0d0d0;padding:3px 6px;height:20px}th{background:#f1f3f4;font-weight:400;color:#555}.h{background:#e8622c;color:#fff;font-weight:700}.tb{background:#f8f9fa;padding:6px 10px;border-bottom:1px solid #ddd;color:#444}</style><div class=tb>EOD Sheet - 1234 Sample St - 2026-12-12 &nbsp;|&nbsp; File Edit View Insert Format</div><table class=t><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><th>1</th><td class=h>INTERIOR</td><td class=h>Qty</td><td class=h>Rate</td><td class=h>Total</td></tr><tr><th>2</th><td>Labor</td><td>24</td><td>$55</td><td>$1,320</td></tr><tr><th>3</th><td>Hauling</td><td>2</td><td>$450</td><td>$900</td></tr><tr><th>4</th><td>Equipment 1</td><td>1</td><td>$300</td><td>$300</td></tr><tr><th>5</th><td>Fuel</td><td>1</td><td>$85</td><td>$85</td></tr><tr><th>6</th><td colspan=3>Fake data. Click any cell to edit in the real sheet.</td><td></td></tr></table>" title="EOD Google Sheet" referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write"></iframe>
+  </aside>
+ </div>
+</div>
+
+
+<script>
+document.getElementById('jldEmployees').innerHTML=['Carlos R.|8','Miguel T.|8','Dan P.|6'].map(x=>{const [n,h]=x.split('|');return `<tr><td><input value="${n}"></td><td><input value="${h}"></td><td></td></tr>`}).join('');
+document.getElementById('jldWork').value='Interior demo, haul out debris.';document.getElementById('jldCustomer').value='Sample GC';document.getElementById('jldAddress').value='1234 Sample St, Irvine';document.getElementById('jldDate').value='2026-12-12';document.getElementById('jldTotal').textContent='22';
+</script></body></html>

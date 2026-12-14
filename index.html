@@ -924,6 +924,16 @@
   .jld-foot .btn-ghost { color: #555; border-color: #ccc; } .jld-foot a.btn-ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .job-log-edit { display: inline-block; margin-top: 6px; margin-right: 8px; padding: 3px 9px; border: 1px solid var(--orange); border-radius: 999px; background: none; color: var(--orange-dark); font: 600 11px 'Inter', sans-serif; cursor: pointer; }
   .job-log-edit:hover { background: var(--orange); color: #fff; }
+  /* Edit job log opens the Word editor and the EOD Google Sheet side by side */
+  .jld-wrap { width: 100%; max-width: 860px; display: block; }
+  .jld-wrap.has-sheet { max-width: 1840px; display: grid; grid-template-columns: minmax(0, 860px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .jld-wrap .jld-page { max-width: none; }
+  .jld-sheet { position: sticky; top: 0; height: calc(100vh - 48px); display: flex; flex-direction: column; background: #fff; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.35); overflow: hidden; }
+  .jld-sheet[hidden] { display: none; }
+  .jld-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #ddd; font: 600 12px 'Inter', sans-serif; color: #1b1c1e; }
+  .jld-sheet-head a { color: var(--orange-dark); }
+  .jld-sheet iframe { flex: 1; width: 100%; border: 0; }
+  @media (max-width: 1100px) { .jld-wrap.has-sheet { grid-template-columns: minmax(0, 1fr); } .jld-sheet { position: static; height: 70vh; } }
   .job-log-edited { display: block; margin-top: 4px; font: 600 10px 'IBM Plex Mono', monospace; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
   @media (max-width: 760px) { .jld-page { padding: 18px 14px; } .jld-grid, .jld-two { grid-template-columns: 1fr; } .jld-cell { border-right: 0; } .jld-tools { grid-template-columns: 1fr 1fr; } .jld-tools > div { border-bottom: 1px solid #222; } }
   /* View PDF (EOD Done > Completed job log): opens in a viewer on the page */
@@ -2927,6 +2937,7 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
      job log row, edited here, saved on the board. Generate PDF sends it to Make
      (job_log_pdf), which fills the Word template and posts the PDF back. -->
 <div class="jld-backdrop" id="jldBackdrop" hidden>
+ <div class="jld-wrap" id="jldWrap">
   <div class="jld-page" role="dialog" aria-modal="true" aria-labelledby="jldTitle">
     <div class="jld-head"><div class="jld-brand">A2Z CONSTRUCTION SERVICES<br><span style="font-weight:600">CONSTRUCTION · DEMOLITION · LABOR</span></div><div class="jld-title"><h2 id="jldTitle">DAILY JOB LOG</h2><small>Registro diario de trabajo</small></div></div>
     <div class="jld-grid">
@@ -2965,6 +2976,11 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
       <button type="button" class="btn-primary" id="jldGenerate">Generate PDF</button>
     </div>
   </div>
+  <aside class="jld-sheet" id="jldSheet" hidden>
+    <div class="jld-sheet-head"><span>EOD sheet (Google Sheet), editable here</span><a id="jldSheetOpen" target="_blank" rel="noopener">Open in new tab</a></div>
+    <iframe id="jldSheetFrame" title="EOD Google Sheet" referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write"></iframe>
+  </aside>
+ </div>
 </div>
 
 <div class="sent-home-backdrop" id="workerTagBackdrop" hidden>
@@ -8127,7 +8143,7 @@ function renderJobLogView(day, isToday) {
     return `<tr>
       <td data-label="Date"><span class="mono">${escapeAttr(jobLogDay(r.date))}</span>${r.submittedBy ? `<div class="eod-muted">by ${escapeAttr(r.submittedBy)}</div>` : ''}</td>
       <td data-label="Job"><div class="eod-job-name">${escapeAttr(r.jobAddress || 'N/A')}</div><div class="eod-job-client">${escapeAttr(r.clientName || '')}</div>${link ? `<a class="job-id" href="${link}" target="_blank" rel="noopener" title="Open in GHL">${escapeAttr(String(r.jobId).slice(-8))}</a>` : ''}</td>
-      <td data-label="Logged as">${tag}<div>${r.docId ? `<button type="button" class="job-log-edit" data-doc-id="${escapeAttr(r.docId)}">Edit job log</button>` : ''}${r.pdfId || r.pdfUrl ? `<a class="job-log-pdf" href="${r.pdfId ? '/api/job-log?pdf=' + encodeURIComponent(r.pdfId) : escapeAttr(r.pdfUrl)}" target="_blank" rel="noopener" data-view-pdf>View PDF</a>` : ''}${r.docxId ? ` <a class="job-log-pdf" href="/api/job-log?pdf=${encodeURIComponent(r.docxId)}" download>Word .docx</a>` : ''}</div>${r.docGeneratedAt ? `<span class="job-log-edited">PDF sent ${escapeAttr(new Date(r.docGeneratedAt).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }))}</span>` : r.docEdited ? '<span class="job-log-edited">Edited</span>' : ''}</td>
+      <td data-label="Logged as">${tag}<div>${jobLogEditMenu(r)}${r.pdfId || r.pdfUrl ? `<a class="job-log-pdf" href="${r.pdfId ? '/api/job-log?pdf=' + encodeURIComponent(r.pdfId) : escapeAttr(r.pdfUrl)}" target="_blank" rel="noopener" data-view-pdf>View PDF</a>` : ''}${r.docxId ? ` <a class="job-log-pdf" href="/api/job-log?pdf=${encodeURIComponent(r.docxId)}" download>Word .docx</a>` : ''}</div>${r.docGeneratedAt ? `<span class="job-log-edited">PDF sent ${escapeAttr(new Date(r.docGeneratedAt).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }))}</span>` : r.docEdited ? '<span class="job-log-edited">Edited</span>' : ''}</td>
       <td data-label="Shift">${shift}</td>
       <td data-label="Crew">${crew}</td>
       <td data-label="Hours">${r.action === 'complete' && !r.hoursWorked ? '<span class="eod-muted">N/A</span>' : `<span class="eod-big">${eodHours(r.hoursWorked)}</span>`}</td>
@@ -8227,6 +8243,12 @@ function jldStamp(at, by, verb) {
   const d = new Date(at);
   return `${verb} ${d.toLocaleString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${by ? ' by ' + by : ''}`;
 }
+// Edit job log: one button. Opens the Word job log editor and the EOD Google Sheet
+// side by side on the same screen. Both stay editable.
+function jobLogEditMenu(r) {
+  if (r.docId) return `<button type="button" class="job-log-edit" data-doc-id="${escapeAttr(r.docId)}">Edit job log</button>`;
+  return '';
+}
 async function openJobLogDoc(docId) {
   const entry = [...jobLogCache.values()].flatMap(e => e.rows || []).find(r => r.docId === docId);
   if (!entry) return showToast('That job log row is gone. Refresh and try again.', true);
@@ -8237,6 +8259,11 @@ async function openJobLogDoc(docId) {
   jldEl('jldDocx').hidden = !entry.docxId;
   if (entry.docxId) jldEl('jldDocx').href = '/api/job-log?pdf=' + encodeURIComponent(entry.docxId);
   jldFill(jldDocFromRow(entry));
+  const sheetUrl = /^https:\/\/docs\.google\.com\/spreadsheets\/d\//i.test(entry.eodSheetUrl || '') ? entry.eodSheetUrl : '';
+  jldEl('jldSheet').hidden = !sheetUrl;
+  jldEl('jldWrap').classList.toggle('has-sheet', !!sheetUrl);
+  jldEl('jldSheetFrame').src = sheetUrl || 'about:blank';
+  if (sheetUrl) jldEl('jldSheetOpen').href = sheetUrl;
   jldEl('jldBackdrop').hidden = false;
   document.body.style.overflow = 'hidden';
   jldSetStatus('Loading saved edits...');
@@ -8251,7 +8278,7 @@ async function openJobLogDoc(docId) {
 }
 function closeJobLogDoc(force) {
   if (!force && jldDirty && !confirm('Close without saving your changes?')) return;
-  jldEl('jldBackdrop').hidden = true; document.body.style.overflow = ''; jldRow = null;
+  jldEl('jldBackdrop').hidden = true; document.body.style.overflow = ''; jldRow = null; jldEl('jldSheetFrame').src = 'about:blank';
 }
 async function saveJobLogDoc(generate) {
   if (!jldRow || jldBusy) return;
@@ -8279,7 +8306,7 @@ async function saveJobLogDoc(generate) {
     for (const id of ['jldSave', 'jldGenerate']) jldEl(id).disabled = false;
   }
 }
-document.getElementById('jobLogBody').addEventListener('click', e => { const b = e.target.closest('.job-log-edit'); if (b) openJobLogDoc(b.dataset.docId); });
+document.getElementById('jobLogBody').addEventListener('click', e => { const b = e.target.closest('.job-log-edit[data-doc-id]'); if (b) openJobLogDoc(b.dataset.docId); });
 jldEl('jldAddEmployee').addEventListener('click', () => {
   if (jldEl('jldEmployees').children.length >= 20) return jldSetStatus('The job log has room for 20 employees.', true);
   const tr = jldEmployeeRow(); jldEl('jldEmployees').append(tr); tr.querySelector('input').focus(); jldDirty = true;
