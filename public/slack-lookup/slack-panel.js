@@ -14,52 +14,83 @@
   const CSS = `
 .sx-link{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:3px 9px;border:1px solid var(--border,#ddd);border-radius:var(--radius,3px);background:var(--card,#fff);color:var(--ink,#1c1d1f);font:600 11px Inter,system-ui,sans-serif;cursor:pointer}
 .sx-link:hover,.sx-link:focus-visible{border-color:var(--orange,#e8622c);color:var(--orange-dark,#c94f1f)}
-.sx-root{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);z-index:900;background:var(--card,#fff);color:var(--ink,#1c1d1f);border-left:1px solid var(--border,#ddd);box-shadow:-8px 0 28px rgba(0,0,0,.22);display:flex;flex-direction:column;font:13px/1.4 Inter,system-ui,sans-serif}
+body.dark-mode .sx-link:hover,body.dark-mode .sx-link:focus-visible{color:#ffb58a}
+.sx-root{--bg:#fff;--surface:#f5f5f3;--raised:#fff;--text:#1c1d1f;--muted:#595c60;--line:#dcdcd8;--accent:#e8622c;--accent-d:#b9441a;
+  --o-bg:#fdeee5;--o-fg:#9c3a0e;--o-bd:#e8622c;--y-bg:#fbf1c7;--y-fg:#5f4600;--y-bd:#d4a400;--n-bg:#eceef0;--n-fg:#3b3f44;--n-bd:#9aa0a6;
+  --bad-bg:#fbe4e0;--bad-fg:#7a1f14;--warn-bg:#fbf1c7;--warn-fg:#5a4300;--good-bg:#dff1e3;--good-fg:#144d2c;--info-bg:#eef0f2;--info-fg:#2b2f33;
+  position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);z-index:900;background:var(--bg);color:var(--text);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(0,0,0,.22);display:flex;flex-direction:column;font:13px/1.45 Inter,system-ui,sans-serif}
+body.dark-mode .sx-root{--bg:#1e2023;--surface:#282b2f;--raised:#30343a;--text:#eceef0;--muted:#aab0b7;--line:#434850;--accent:#f0733d;--accent-d:#d85f2b;
+  --o-bg:#3d2819;--o-fg:#ffbc94;--o-bd:#f0733d;--y-bg:#3b3310;--y-fg:#ffdc6b;--y-bd:#e6bb1f;--n-bg:#30343a;--n-fg:#d3d8dd;--n-bd:#6b727a;
+  --bad-bg:#40201d;--bad-fg:#ffcbc4;--warn-bg:#3b3310;--warn-fg:#ffe7a3;--good-bg:#183422;--good-fg:#aee8c0;--info-bg:#2a2e33;--info-fg:#dde1e5;box-shadow:-12px 0 40px rgba(0,0,0,.55)}
 .sx-root[hidden]{display:none}
-body.dark-mode .sx-root{background:#26292c;color:#e6e7e8;border-color:#484d52}
-.sx-banner{background:var(--gold-tint,#f5e9c4);color:#1c1d1f;font-size:11.5px;padding:6px 12px;border-bottom:1px solid var(--border,#ddd)}
-.sx-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px 4px}
-.sx-head h2{margin:0;font-size:15px}
-.sx-job{padding:0 12px 8px;font-size:12px;color:var(--ink-soft,#4a4b4d);border-bottom:1px solid var(--border,#ddd);overflow-wrap:anywhere}
-body.dark-mode .sx-job{color:#b8bcc0}
-.sx-scroll{overflow:auto;padding:10px 12px 18px;display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
-.sx-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.sx-label{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--grey-dark,#7d7f82)}
-.sx-chip{display:inline-flex;align-items:center;gap:2px;background:var(--orange-tint-soft,#fdf0e9);color:#1c1d1f;border:1px solid var(--border,#ddd);border-radius:999px;padding:1px 2px 1px 9px;font-size:11.5px}
-.sx-chip button{border:0;background:none;cursor:pointer;color:#4a4b4d;font-size:15px;line-height:1;padding:2px 6px;border-radius:50%;min-width:24px;min-height:24px}
-.sx-btn{font:600 12px Inter,system-ui,sans-serif;padding:6px 10px;border:1px solid var(--grey,#9ea0a3);border-radius:6px;background:var(--card,#fff);color:var(--ink,#1c1d1f);cursor:pointer;min-height:32px}
-body.dark-mode .sx-btn{background:#33373b;color:#e6e7e8}
-.sx-btn.sx-primary{background:var(--orange,#e8622c);border-color:var(--orange-dark,#c94f1f);color:#fff}
-.sx-btn:disabled{opacity:.55;cursor:not-allowed}
+.sx-banner{background:var(--y-bg);color:var(--y-fg);font-size:11.5px;padding:6px 14px;border-bottom:1px solid var(--y-bd)}
+.sx-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px 2px}
+.sx-head h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.sx-job{padding:2px 16px 12px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.sx-job b{color:var(--text);font-size:13px}
+.sx-scroll{overflow:auto;padding:14px 16px 22px;display:flex;flex-direction:column;gap:14px;min-height:0;flex:1}
+.sx-scroll>*{flex:none}
+.sx-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sx-label{display:block;margin-bottom:6px;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.sx-chip{display:inline-flex;align-items:center;gap:2px;background:var(--o-bg);color:var(--o-fg);border:1px solid color-mix(in srgb,var(--o-bd) 45%,transparent);border-radius:999px;padding:1px 3px 1px 10px;font-size:11.5px;font-weight:500}
+.sx-chip button{border:0;background:none;cursor:pointer;color:inherit;opacity:.75;font-size:15px;line-height:1;padding:2px 6px;border-radius:50%;min-width:24px;min-height:24px}
+.sx-chip button:hover{opacity:1;background:color-mix(in srgb,var(--o-bd) 25%,transparent)}
+.sx-btn{font:600 12px Inter,system-ui,sans-serif;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--text);cursor:pointer;min-height:34px;transition:border-color .12s,background .12s,transform .06s}
+.sx-btn:hover:not(:disabled){border-color:var(--accent)}
+.sx-btn:active:not(:disabled){transform:translateY(1px)}
+.sx-btn.sx-primary{background:var(--accent);border-color:var(--accent-d);color:#fff}
+.sx-btn.sx-primary:hover:not(:disabled){background:var(--accent-d)}
+body.dark-mode .sx-btn.sx-primary{color:#1a0e07}
+.sx-btn:disabled{opacity:.5;cursor:not-allowed}
 .sx-btn[hidden]{display:none}
-.sx-in,.sx-select{font:inherit;color:inherit;background:var(--card,#fff);border:1px solid var(--grey,#9ea0a3);border-radius:6px;padding:6px 8px;min-width:0;min-height:32px}
-body.dark-mode .sx-in,body.dark-mode .sx-select{background:#33373b}
-.sx-in{flex:1 1 120px}.sx-select{width:100%}
-.sx-status{font-size:12px;border-radius:6px;padding:8px 10px;background:var(--stripe,#f0f0ee);color:#1c1d1f}
-.sx-status.sx-bad{background:#f8dcd8;border-left:3px solid var(--danger,#c0392b)}
-.sx-status.sx-warn{background:var(--gold-tint-soft,#faf3df);border-left:3px solid var(--gold,#c9a227)}
-.sx-status.sx-good{background:#dff1e3;border-left:3px solid #2e8b57}
+.sx-in,.sx-select,.sx-text{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0;min-height:34px}
+.sx-in::placeholder,.sx-text::placeholder{color:var(--muted);opacity:1}
+.sx-in{flex:1 1 120px}
+.sx-select{width:100%;appearance:none;-webkit-appearance:none;padding-right:32px;border-left-width:4px;cursor:pointer;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%23999' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center}
+.sx-select[data-tone=orange]{border-left-color:var(--o-bd);background-color:var(--o-bg);color:var(--o-fg)}
+.sx-select[data-tone=yellow]{border-left-color:var(--y-bd);background-color:var(--y-bg);color:var(--y-fg)}
+.sx-select option,.sx-select optgroup{background:var(--bg);color:var(--text)}
+.sx-select option[data-tone=orange]{background:var(--o-bg);color:var(--o-fg)}
+.sx-select option[data-tone=yellow]{background:var(--y-bg);color:var(--y-fg)}
+/* The board's global dark-mode form rule uses !important; these match it so the panel keeps its own surfaces and tones. */
+body.dark-mode .sx-root .sx-in,body.dark-mode .sx-root .sx-text,body.dark-mode .sx-root .sx-select{background-color:var(--surface)!important;color:var(--text)!important;border-color:var(--line)!important}
+body.dark-mode .sx-root .sx-select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%23aab0b7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>")!important;background-repeat:no-repeat!important;background-position:right 12px center!important}
+body.dark-mode .sx-root .sx-select[data-tone=orange]{background-color:var(--o-bg)!important;color:var(--o-fg)!important;border-left-color:var(--o-bd)!important}
+body.dark-mode .sx-root .sx-select[data-tone=yellow]{background-color:var(--y-bg)!important;color:var(--y-fg)!important;border-left-color:var(--y-bd)!important}
+.sx-status{font-size:12px;border-radius:8px;padding:9px 12px;background:var(--info-bg);color:var(--info-fg);border-left:3px solid var(--n-bd)}
+.sx-status.sx-bad{background:var(--bad-bg);color:var(--bad-fg);border-left-color:#d9442f}
+.sx-status.sx-warn{background:var(--warn-bg);color:var(--warn-fg);border-left-color:var(--y-bd)}
+.sx-status.sx-good{background:var(--good-bg);color:var(--good-fg);border-left-color:#2e9b60}
 .sx-status[hidden]{display:none}
-.sx-status .sx-btn{margin-left:6px}
-.sx-msgs{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;border:1px solid var(--border,#ddd);border-radius:6px;padding:8px;background:var(--bg,#e9ebed)}
-body.dark-mode .sx-msgs{background:#1d1f21}
-.sx-msg{background:var(--card,#fff);border:1px solid var(--border,#ddd);border-radius:6px;padding:6px 9px}
-body.dark-mode .sx-msg{background:#2d3033}
-.sx-msg.sx-root-msg{border-left:3px solid var(--orange,#e8622c)}
-.sx-meta{font-size:11px;color:var(--grey-dark,#7d7f82);display:flex;gap:6px;flex-wrap:wrap}
-.sx-meta b{color:inherit;font-weight:700}
-.sx-txt{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
-.sx-gone{font-style:italic;color:var(--grey-dark,#7d7f82)}
-.sx-why,.sx-note{font-size:11.5px;color:var(--ink-soft,#4a4b4d)}
-body.dark-mode .sx-why,body.dark-mode .sx-note{color:#b8bcc0}
-.sx-confirm{border:1px solid var(--gold,#c9a227);background:var(--gold-tint-soft,#faf3df);color:#1c1d1f;border-radius:6px;padding:8px 10px;font-size:12px}
-.sx-text{font:inherit;color:inherit;background:var(--card,#fff);border:1px solid var(--grey,#9ea0a3);border-radius:6px;padding:6px 8px;width:100%;min-height:64px;resize:vertical}
-body.dark-mode .sx-text{background:#33373b}
-.sx-text:focus-visible{outline:2px solid var(--orange,#e8622c);outline-offset:2px}
-.sx-empty{color:var(--grey-dark,#7d7f82);text-align:center;padding:14px 6px}
-.sx-btn:focus-visible,.sx-in:focus-visible,.sx-select:focus-visible,.sx-msgs:focus-visible,.sx-root h2:focus-visible,.sx-chip button:focus-visible{outline:2px solid var(--orange,#e8622c);outline-offset:2px}
+.sx-status .sx-btn{margin-left:8px;min-height:28px;padding:3px 10px}
+.sx-chan{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:3px 11px 3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:var(--n-bg);color:var(--n-fg);border:1px solid var(--n-bd)}
+.sx-chan::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.sx-chan[data-tone=orange]{background:var(--o-bg);color:var(--o-fg);border-color:var(--o-bd)}
+.sx-chan[data-tone=yellow]{background:var(--y-bg);color:var(--y-fg);border-color:var(--y-bd)}
+.sx-chan[hidden]{display:none}
+.sx-msgs{display:flex;flex-direction:column;gap:10px;min-height:120px;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface)}
+.sx-msg{display:flex;gap:10px;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.sx-msg.sx-root-msg{border-left:4px solid var(--accent)}
+.sx-av{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--n-bg);color:var(--n-fg)}
+.sx-av.sx-bot{background:var(--o-bg);color:var(--o-fg)}
+.sx-body{min-width:0;flex:1}
+.sx-meta{font-size:11.5px;color:var(--muted);display:flex;gap:4px 8px;flex-wrap:wrap;align-items:baseline}
+.sx-meta b{color:var(--text);font-weight:700;font-size:12.5px}
+.sx-txt{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:3px;color:var(--text)}
+.sx-gone{font-style:italic;color:var(--muted)}
+.sx-why,.sx-note{font-size:11.5px;color:var(--muted)}
+.sx-confirm{border:1px solid var(--y-bd);background:var(--y-bg);color:var(--y-fg);border-radius:8px;padding:10px 12px;font-size:12px}
+.sx-text{width:100%;min-height:72px;resize:vertical}
+.sx-in:focus-visible,.sx-text:focus-visible,.sx-select:focus-visible{border-color:var(--accent)}
+.sx-empty{color:var(--muted);text-align:center;padding:18px 8px}
+.sx-btn:focus-visible,.sx-in:focus-visible,.sx-select:focus-visible,.sx-text:focus-visible,.sx-msgs:focus-visible,.sx-root h2:focus-visible,.sx-chip button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:720px){.sx-root{width:100vw;border-left:0}.sx-msgs{max-height:42vh}}
+@media (prefers-reduced-motion:reduce){.sx-btn{transition:none}}
 `;
+
+  /** Channel colour: contract jobs orange, hourly jobs yellow, anything else neutral. */
+  const toneOf = name => /contract/i.test(name || "") ? "orange" : /hourly/i.test(name || "") ? "yellow" : "";
 
   const SCENARIOS = [["normal", "Normal"], ["slow", "Slow loading"], ["none", "No results"], ["error", "Error (once)"], ["limited", "Permission-limited"], ["partial", "Partial (scan limit)"], ["expired", "Access expired"], ["ratelimited", "Rate limited (once)"]];
   const LS_KEY = "a2z.dispatchSlackSandbox.v1";
@@ -109,6 +140,7 @@ body.dark-mode .sx-text{background:#33373b}
     ui.why = h("div", { class: "sx-why" });
     ui.decide = h("div", { class: "sx-row" });
     ui.open = h("button", { type: "button", class: "sx-btn", onclick: () => openInSlack() }, "Open in Slack ↗");
+    ui.chan = h("span", { class: "sx-chan", hidden: true });
     ui.msgs = h("div", { class: "sx-msgs", role: "log", "aria-label": "Thread messages", tabindex: "0" });
     ui.reply = h("textarea", { class: "sx-text", id: "sx-reply", maxlength: "3000", "aria-label": "Reply in this Slack thread", placeholder: sandbox ? "Reply (simulated, not sent to Slack)" : "Reply in this thread", oninput: e => { if (cur && cur.selectedKey) cur.drafts[cur.selectedKey] = e.target.value; }, onkeydown: e => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); askSend(); } } });
     ui.send = h("button", { type: "button", class: "sx-btn sx-primary", onclick: () => askSend() }, sandbox ? "Send (simulated)" : "Reply in Slack");
@@ -125,7 +157,7 @@ body.dark-mode .sx-text{background:#33373b}
         h("div", {}, h("div", { class: "sx-label" }, "Search terms"), ui.chips, h("div", { class: "sx-row", style: "margin-top:6px" }, ui.alias, ui.add, ui.search, ui.refresh)),
         ui.status,
         h("div", {}, h("label", { class: "sx-label", for: "sx-thread" }, "Thread"), ui.select, h("div", { class: "sx-row", style: "margin-top:6px" }, ui.more)),
-        h("div", { class: "sx-row" }, ui.open, ui.decide), ui.why,
+        h("div", { class: "sx-row" }, ui.open, ui.decide), ui.chan, ui.why,
         ui.msgs, ui.moreMsgs, ui.replyBox));
     el.addEventListener("keydown", e => {
       if (e.key === "Escape") { e.stopPropagation(); close(true); return; }
@@ -183,7 +215,7 @@ body.dark-mode .sx-text{background:#33373b}
       const multiWs = new Set(rows.map(r => r.thread.workspace)).size > 1; // name the workspace only when it is ambiguous
       const mk = r => {
         const t = r.thread;
-        const o = h("option", { value: r.key }, `${multiWs ? (t.workspaceName || t.workspace) + " › " : ""}#${t.channelName} · ${Core.excerpt(t.root.deleted ? "(deleted post)" : t.root.text, 46)} · ${Core.fmtDate(t.root.ts)} · ${plural(t.replyCount, "reply", "replies")}`);
+        const o = h("option", { value: r.key, "data-tone": toneOf(t.channelName) }, `${multiWs ? (t.workspaceName || t.workspace) + " › " : ""}#${t.channelName} · ${Core.excerpt(t.root.deleted ? "(deleted post)" : t.root.text, 46)} · ${Core.fmtDate(t.root.ts)} · ${plural(t.replyCount, "reply", "replies")}`);
         if (r.key === cur.selectedKey) o.selected = true;
         return o;
       };
@@ -195,6 +227,7 @@ body.dark-mode .sx-text{background:#33373b}
       groups.forEach(([label, list]) => list.length && kids.push(h("optgroup", { label }, list.map(mk))));
       ui.select.replaceChildren(...kids);
       ui.select.value = rows.some(r => r.key === cur.selectedKey) ? cur.selectedKey : "";
+      const sel = rows.find(r => r.key === ui.select.value); ui.select.dataset.tone = sel ? toneOf(sel.thread.channelName) : "";
       ui.more.hidden = !cur.nextCursor || cur.phase === "loading";
       ui.search.disabled = ui.refresh.disabled = cur.phase === "loading";
     }
@@ -202,6 +235,8 @@ body.dark-mode .sx-text{background:#33373b}
     function renderThread() {
       const s = cur, row = currentRow();
       ui.decide.replaceChildren(); ui.why.textContent = "";
+      ui.chan.hidden = !row; if (row) { ui.chan.textContent = "#" + row.thread.channelName; ui.chan.dataset.tone = toneOf(row.thread.channelName); }
+      ui.select.dataset.tone = row ? toneOf(row.thread.channelName) : "";
       ui.moreMsgs.hidden = true; ui.open.hidden = !row;
       ui.replyBox.hidden = !adapter.canReply || !row; ui.confirm.hidden = true;
       ui.reply.disabled = ui.send.disabled = true;
@@ -227,8 +262,11 @@ body.dark-mode .sx-text{background:#33373b}
     }
     function msgEl(m, isRoot) {
       const body = m.deleted ? h("div", { class: "sx-txt sx-gone" }, isRoot ? "The original post was deleted. Replies remain." : "This message was deleted.") : h("div", { class: "sx-txt" }, m.text);
+      const who = String(m.user || "Unknown"), bot = /make|bot|dispatch|app/i.test(who);
       return h("div", { class: "sx-msg" + (isRoot ? " sx-root-msg" : "") },
-        h("div", { class: "sx-meta" }, h("b", {}, m.user || "Unknown"), h("span", {}, Core.fmtTs(m.ts)), isRoot ? h("span", {}, "· original post") : null, m.edited && !m.deleted ? h("span", {}, "(edited)") : null, m.simulated ? h("span", {}, "· SIMULATED, not sent to Slack") : null, m.viaDispatch ? h("span", {}, "· posted from Dispatch") : null), body);
+        h("span", { class: "sx-av" + (bot ? " sx-bot" : ""), "aria-hidden": "true" }, (who.replace(/[^A-Za-z0-9]/g, "").charAt(0) || "?").toUpperCase()),
+        h("div", { class: "sx-body" },
+        h("div", { class: "sx-meta" }, h("b", {}, m.user || "Unknown"), h("span", {}, Core.fmtTs(m.ts)), isRoot ? h("span", {}, "· original post") : null, m.edited && !m.deleted ? h("span", {}, "(edited)") : null, m.simulated ? h("span", {}, "· SIMULATED, not sent to Slack") : null, m.viaDispatch ? h("span", {}, "· posted from Dispatch") : null), body));
     }
     function openInSlack() {
       const row = currentRow(); if (!row) return;
