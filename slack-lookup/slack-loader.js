@@ -10,7 +10,8 @@
   const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
   function apiError(res, body) {
-    const e = new Error(body && body.error ? body.error : `Slack lookup failed (HTTP ${res.status}).`);
+    const gateway = res.status === 502 || res.status === 503 || res.status === 504;
+    const e = new Error(body && body.error ? body.error : gateway ? "The board server did not answer in time. Try again." : `Slack lookup failed (HTTP ${res.status}).`);
     e.code = (body && body.code) || (res.status === 404 ? "thread_not_found" : res.status === 429 ? "ratelimited" : "server_error");
     if (body && body.retryAfterSec) e.retryAfterSec = body.retryAfterSec;
     return e;

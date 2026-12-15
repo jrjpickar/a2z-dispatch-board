@@ -167,7 +167,7 @@ test('Slack errors map to stable codes (rate limit, revoked token, scope, archiv
   await assert.rejects(run({ 'search.messages': { error: 'ratelimited' } }), { code: 'ratelimited' });
   for (const e of ['token_revoked', 'invalid_auth', 'account_inactive', 'token_expired']) await assert.rejects(run({ 'search.messages': { error: e } }), { code: 'token_expired' });
   await assert.rejects(run({ 'search.messages': { error: 'missing_scope' } }), { code: 'missing_scope' });
-  await assert.rejects(run({ 'search.messages': { error: 'weird' } }), e => e.code === 'server_error' && !/weird/.test(e.message));
+  await assert.rejects(run({ 'search.messages': { error: 'weird' } }), e => e.code === 'server_error' && /weird/.test(e.message));
   const net = createSlackLookup({ config: slackConfig(ENV), fetchImpl: async () => { throw new TypeError('down'); } });
   await assert.rejects(net.search({ terms }), { code: 'unavailable' });
   const { l } = lookup(ENV, { errors: { 'chat.postMessage': { error: 'is_archived' } } });
@@ -295,4 +295,18 @@ test('no allow-list: the tokens decide, but DMs and group DMs are never shown or
   await assert.rejects(l.loadThread({ channelId: 'D0DIRECT01', ts: ROOT }), { code: 'thread_not_found' });
   await assert.rejects(l.loadThread({ channelId: 'G0GROUPDM1', ts: ROOT }), { code: 'thread_not_found' });
   await assert.rejects(l.postReply({ channelId: 'G0GROUPDM1', threadTs: ROOT, text: 'x', requestId: 'r'.repeat(20), userName: 'Ann' }), { code: 'thread_not_found' });
+});
+
+test('errors: Slack refusal codes are surfaced, a bad term is skipped, bot-not-in-channel is actionable', async () => {
+  const f = lookup(ENV);
+  f.calls.length = 0;
+  // unmapped Slack error on search for every term -> the real code reaches the caller
+  const bad = lookup(ENV, { errors: { 'search.messages': { error: 'invalid_arguments' } } });
+  await assert.rejects(bad.l.search({ terms }), e => e.code === 'server_error' && /invalid_arguments/.test(e.message) && e.slackError === 'invalid_arguments');
+  // token not allowed
+  const tok = lookup(ENV, { errors: { 'search.messages': { error: 'not_allowed_token_type' } } });
+  await assert.rejects(tok.l.search({ terms }), { code: 'missing_scope' });
+  // bot not in channel on post
+  const nb = lookup({ ...ENV, SLACK_BOT_TOKEN: 'xoxb-B' }, { errors: { 'chat.postMessage': { error: 'not_in_channel' } } });
+  await assert.rejects(nb.l.postReply({ channelId: 'C0ALLOW01', threadTs: ROOT, text: 'hi', requestId: 'q'.repeat(20), userName: 'Ann' }), e => e.code === 'cannot_reply' && /Invite the bot/.test(e.message));
 });
