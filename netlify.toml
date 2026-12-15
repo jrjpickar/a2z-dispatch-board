@@ -211,6 +211,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/payroll-sheet"
+  to = "/.netlify/functions/payroll-sheet"
+  status = 200
+
+[[redirects]]
   from = "/api/worker-tags"
   to = "/.netlify/functions/worker-tags"
   status = 200

@@ -240,3 +240,13 @@ The dispatch save remains intact. Check the matching Make execution before repla
 These JSON files are hand-built templates validated as JSON, not exports of your private scenarios or tested imports into your account. The source ZIP did not contain your notification text, routing, connections or log destination, so those stay in the existing scenarios.
 
 Sources: [Make blueprints](https://help.make.com/blueprints), [webhook responses](https://apps.make.com/gateway), [credits](https://help.make.com/credits), [GHL schedule field updates](https://marketplace.gohighlevel.com/docs/2021-07-28/ghl/opportunities/update-opportunity/).
+
+## Weekly payroll sheet (EOD Done > Weekly payroll)
+
+Make sends the payroll Google Sheet link once a week and the board embeds it.
+
+- URL: `https://<dispatch board site>/api/payroll-sheet`, Method POST, header `x-make-secret` = `JOB_LOG_PUSH_SECRET` (same secret as the job log), body JSON:
+  `{ "url": "https://docs.google.com/spreadsheets/d/<id>/edit?gid=0", "weekRange": "11/09-11/14", "title": "A2Z Payroll" }`
+- `url` is required (a `sheetId` works instead). `weekRange` (like `11/09-11/14`, shown as is on the board) and `title` are optional labels. `weekOf` / `weekEnding` still work too.
+- Each POST replaces the previous sheet. The board answers `{ "ok": true, "saved": {...} }`.
+- Viewers see it through their own Google login, so share the sheet with the dispatch team (view access).
