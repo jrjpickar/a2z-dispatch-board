@@ -310,3 +310,9 @@ test('errors: Slack refusal codes are surfaced, a bad term is skipped, bot-not-i
   const nb = lookup({ ...ENV, SLACK_BOT_TOKEN: 'xoxb-B' }, { errors: { 'chat.postMessage': { error: 'not_in_channel' } } });
   await assert.rejects(nb.l.postReply({ channelId: 'C0ALLOW01', threadTs: ROOT, text: 'hi', requestId: 'q'.repeat(20), userName: 'Ann' }), e => e.code === 'cannot_reply' && /Invite the bot/.test(e.message));
 });
+
+test('token type mix-ups are caught at config time with a plain reason', () => {
+  const a = slackConfig({ SLACK_USER_TOKEN: 'xoxb-bot' }); assert.match(a.reason, /bot\/app token/);
+  const b = slackConfig({ SLACK_USER_TOKEN: 'xoxp-ok', SLACK_BOT_TOKEN: 'xapp-wrong' }); assert.match(b.reason, /SLACK_BOT_TOKEN holds an app-level/);
+  assert.equal(slackConfig({ SLACK_USER_TOKEN: 'xoxp-ok', SLACK_BOT_TOKEN: 'xoxb-ok' }).reason, '');
+});
