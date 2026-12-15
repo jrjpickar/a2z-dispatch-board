@@ -202,6 +202,10 @@ test('route: status is for signed-in non-viewers and carries the viewer name onl
   const d = route();
   const ok = await (await routeSlack(new Request('https://board.test/api/slack-lookup?status=1'), d)).json();
   assert.deepEqual(Object.keys(ok).sort(), ['canReply', 'enabled', 'postsAs', 'reason', 'viewerName']);
+  const off = await (await routeSlack(new Request('https://board.test/api/slack-lookup?status=1'), { ...route({ env: {} }), isAdminProfile: async () => true })).json();
+  assert.equal(off.enabled, false); assert.equal(off.setupHint, true); assert.match(off.reason, /SLACK_USER_TOKEN/);
+  const offUser = await (await routeSlack(new Request('https://board.test/api/slack-lookup?status=1'), route({ env: {} }))).json();
+  assert.equal(offUser.setupHint, undefined, 'dispatchers get no setup hint');
   assert.equal(ok.viewerName, 'Alex Rivera');
   const v = await (await routeSlack(new Request('https://board.test/api/slack-lookup?status=1'), route({ viewer: true }))).json();
   assert.equal(v.enabled, false);

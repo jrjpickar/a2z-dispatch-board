@@ -13,6 +13,7 @@ export default async function handler(request) {
   return routeSlack(request, {
     lookup, authorizeRead, authorizeWrite, sessionFromRequest,
     isViewerOrBlocked: async session => { const sql = db(); await ensureSchema(sql); return ['viewer', 'blocked'].includes(await profileType(sql, session)); },
+    isAdminProfile: async session => { const sql = db(); await ensureSchema(sql); return ['admin', 'senior'].includes(await profileType(sql, session)); },
     // Who looked at / replied to which job (no message text). Best effort: never blocks the action.
     audit: (action, session, jobId, detail) => { if (action === 'reply') { const sql = db(); logActivity(sql, session, 'slack_reply', jobId, detail); } },
   });

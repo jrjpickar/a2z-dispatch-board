@@ -2062,6 +2062,7 @@
   .ph-h { margin:18px 4px 6px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#6e6e73; }
   .ph-list { list-style:none; margin:0; padding:0; background:#fff; border-radius:14px; overflow:hidden; }
   .ph-list li { display:grid; gap:2px; padding:10px 14px; border-bottom:1px solid #e5e5ea; font-size:13px; } .ph-list li:last-child { border-bottom:0; }
+  .ph-day { margin-bottom:8px; } .ph-dayhead { margin:10px 4px 4px; font-size:12px; font-weight:600; color:#3a3a3c; }
   .ph-list span { color:#6e6e73; font-size:12px; } .ph-empty { padding:14px; color:#8e8e93; font-size:13px; text-align:center; }
   .ios-home { position:absolute; left:50%; bottom:8px; width:110px; height:5px; margin-left:-55px; border-radius:3px; background:#1c1d1f; }
   .ph-msg { margin:auto 20px; text-align:center; color:#6e6e73; font-size:13px; }
@@ -12787,7 +12788,40 @@ function iphoneFrame(name, inner) {
   const now = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   return `<div class="iphone" role="img" aria-label="Worker phone preview"><div class="iphone-screen"><div class="ios-status"><span>${escapeAttr(now)}</span><span class="ios-island"></span><span class="ios-icons">${IOS_ICONS}</span></div><div class="ph-top"><b>Time Clock</b><small>${escapeAttr(name)}</small></div>${inner}<div class="ios-home"></div></div></div>`;
 }
-function phoneClockHtml(w, data) {
+// This worker's next 7 days (today + 6, Pacific), the same days and multi-day / night-shift rules as the field app's My Week.
+// Built from what the board already loaded: jobs where they are on the crew, and logistics moves where they are the driver.
+function workerWeekSchedule(w) {
+  const today = toLocalYMD(new Date()), days = [0, 1, 2, 3, 4, 5, 6].map(n => addDaysYMD(today, n));
+  const byDay = new Map(days.map(d => [d, []]));
+  const me = { id: w.id || '', name: w.name || '', phone: w.phone || '' };
+  const terminal = m => /complete|completed|cancel|cancelled|lost|abandon/i.test(String(m.status || m.stageName || m.pipelineStageName || ''));
+  for (const j of dashboardData.jobs || []) {
+    if (isClosedOnBoard(j) || !getCrew(j).some(c => samePerson(c, me))) continue;
+    const start = getReportDate(j); if (!/^\d{4}-\d{2}-\d{2}$/.test(start || '')) continue;
+    const rt = getReportTime(j) || '', et = getReportEndTime(j) || '', night = !!getNightWork(j);
+    let end = getReportEndDate(j) && getReportEndDate(j) >= start ? getReportEndDate(j) : start;
+    if (night && end > start && rt && et && et <= rt) end = addDaysYMD(end, -1); // a night shift ending next morning is not another day
+    const span = []; for (let d = start; d <= end && span.length < 62; d = addDaysYMD(d, 1)) span.push(d);
+    span.forEach((d, i) => { if (byDay.has(d)) byDay.get(d).push({ kind: 'job', title: j.name || 'Job', client: getClientName(j), time: rt ? formatTime12(rt) + (et ? ' – ' + formatTime12(et) : '') : 'Time not set', n: i + 1, t: span.length, night, sort: rt || '99:99' }); });
+  }
+  for (const m of (typeof logisticsData !== 'undefined' && logisticsData.moves) || []) {
+    if (m.active === false || terminal(m)) continue;
+    const driver = getLogisticsDriverName(m); if (!driver || !samePerson({ name: driver, id: m.driverId || '' }, me)) continue;
+    const d = logisticsDay(m); if (!byDay.has(d)) continue;
+    const t = m.scheduledTime || m.requestedTime || '';
+    byDay.get(d).push({ kind: 'drive', title: m.jobAddress || m.destinationAddress || m.clientName || 'Delivery', client: '', time: t ? formatTime12(t) : 'Time not set', sort: t || '99:99' });
+  }
+  byDay.forEach(list => list.sort((a, b) => a.sort.localeCompare(b.sort)));
+  return { today, days: days.map(d => ({ day: d, items: byDay.get(d) })) };
+}
+function workerWeekHtml(week) {
+  const head = d => (d === week.today ? 'Today · ' : d === addDaysYMD(week.today, 1) ? 'Tomorrow · ' : '') + new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+  const body = week.days.map(({ day, items }) => `<div class="ph-day"><div class="ph-dayhead">${escapeAttr(head(day))}</div>` + (items.length
+    ? `<ul class="ph-list">${items.map(x => `<li><b>${x.kind === 'drive' ? 'Delivery: ' : ''}${escapeAttr(x.title)}</b><span>${escapeAttr(x.time)}${x.client ? ' · ' + escapeAttr(x.client) : ''}${x.t > 1 ? ' · Day ' + x.n + ' of ' + x.t : ''}${x.night ? ' · Night shift' : ''}</span></li>`).join('')}</ul>`
+    : '<div class="ph-empty">No job scheduled</div>') + '</div>').join('');
+  return `<div class="ph-h">This week</div>${body}`;
+}
+function phoneClockHtml(w, data, week) {
   const state = data.workerState, open = state.open, hm = at => healthTime(at);
   const lastAt = open && (open.lastAt || open.clockIn.at), paused = open && Date.now() - Date.parse(lastAt) > 20 * 60000;
   const card = open
@@ -12795,7 +12829,7 @@ function phoneClockHtml(w, data) {
     : `<div class="ph-card"><div class="ph-cap">OFF THE CLOCK</div><div class="ph-sub">Not clocked in.</div><div class="ph-btn">Clock In</div></div>`;
   const recent = (state.recent || []).filter(r => !open || r.id !== open.id);
   const list = recent.length ? `<ul class="ph-list">${recent.map(r => `<li><b>${escapeAttr(r.jobAddress || 'Job ' + (r.jobId || ''))}</b><span>${escapeAttr(new Date(r.clockIn.at).toLocaleDateString([], { weekday: 'short' }))} ${escapeAttr(hm(r.clockIn.at))} – ${r.clockOut ? escapeAttr(hm(r.clockOut.at)) : 'Open'}${r.clockOut ? ' · ' + escapeAttr(tcHm(Date.parse(r.clockOut.at) - Date.parse(r.clockIn.at))) : ''}</span></li>`).join('')}</ul>` : '<div class="ph-list ph-empty">No shifts in the last 36 hours.</div>';
-  return iphoneFrame(w.name, `<div class="ph-scroll">${card}<div class="ph-h">Recent shifts</div>${list}</div>`) + `<p class="phone-clock-side"><small>Checked ${escapeAttr(new Date(data.at).toLocaleString())}. Buttons are a preview only.</small></p>`;
+  return iphoneFrame(w.name, `<div class="ph-scroll">${card}${week ? workerWeekHtml(week) : ''}<div class="ph-h">Recent shifts</div>${list}</div>`) + `<p class="phone-clock-side"><small>Checked ${escapeAttr(new Date(data.at).toLocaleString())}. Buttons are a preview only.</small></p>`;
 }
 let clockPreviewRequest = 0;
 async function showWorkerClock() {
@@ -12807,8 +12841,8 @@ async function showWorkerClock() {
     const res = await fetchWithTimeout('/api/time-clock?' + new URLSearchParams({worker: w.key, name: w.name, phone: w.phone}), {}, 20000);
     const data = await res.json(); if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
     if (generation !== clockPreviewRequest) return;
-    box.innerHTML = phoneClockHtml(w, data);
-  } catch (e) { if (generation === clockPreviewRequest) box.innerHTML = iphoneFrame(w.name, `<p class="ph-msg">Current phone clock unavailable: ${escapeAttr(e.message)}</p>`); }
+    box.innerHTML = phoneClockHtml(w, data, workerWeekSchedule(w));
+  } catch (e) { if (generation === clockPreviewRequest) box.innerHTML = iphoneFrame(w.name, `<div class="ph-scroll"><p class="ph-msg">Current phone clock unavailable: ${escapeAttr(e.message)}</p>${workerWeekHtml(workerWeekSchedule(w))}</div>`); }
 }
 document.getElementById('tcWorker').onchange = showWorkerClock;
 document.getElementById('tcWorkerRefresh').onclick = showWorkerClock;

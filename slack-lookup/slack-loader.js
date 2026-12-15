@@ -32,6 +32,11 @@
     };
   }
 
+  /** Admin-only stand-in when the server has lookup switched off: every call explains why. */
+  function createOffAdapter(message) {
+    const fail = () => { const e = new Error(message); e.code = "not_configured"; return Promise.reject(e); };
+    return { kind: "http", canReply: false, search: fail, loadThread: fail, postReply: fail };
+  }
   const registry = new Map();
   let panel = null, api = null;
   function install({ adapter, viewerName, isNarrow }) {
@@ -66,10 +71,11 @@
       const res = await window.fetch(URL_API + "?status=1", { headers: { Accept: "application/json" } });
       if (!res.ok) return;
       const st = await res.json();
-      if (!st.enabled) return; // not configured, or not allowed for this profile: add nothing
+      if (!st.enabled && !(st.setupHint && st.reason)) return; // off for this profile: add nothing. Admins get a greyed button that says why.
       if (!window.A2ZSlackCore) await loadScript("/slack-lookup/slack-core.js");
       if (!window.A2ZSlackPanel) await loadScript("/slack-lookup/slack-panel.js");
-      install({ adapter: createHttpAdapter({ canReply: !!st.canReply, postsAs: st.postsAs }), viewerName: () => st.viewerName || "" });
+      const adapter = st.enabled ? createHttpAdapter({ canReply: !!st.canReply, postsAs: st.postsAs }) : createOffAdapter("Slack conversations are not set up on this deploy yet: " + st.reason);
+      install({ adapter, viewerName: () => st.viewerName || "" });
       // Rows already on screen were drawn before the hook existed: draw once more unless someone is typing in the table.
       if (typeof window.render === "function" && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#jobsBody"))) window.render();
     } catch (e) { /* lookup is optional: the board works without it */ }
