@@ -12,7 +12,7 @@ const day = v => { const s = String(v ?? '').trim(); const m = /^(\d{4})-(\d{2})
   const u = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s); return u ? `${u[3]}-${u[1].padStart(2, '0')}-${u[2].padStart(2, '0')}` : ''; };
 // weekRange like "11/09-11/14" (or "11/9/2026-11/14/2026"): year defaults to this year, rolling back/forward around New Year.
 function range(v) {
-  const m = /^\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*[-\u2013to ]+\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*$/.exec(String(v ?? ''));
+  const m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*[-\u2013to ]+\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(String(v ?? ''));
   if (!m) return { weekOf: '', weekEnding: '' };
   const yr = y => y ? (y.length === 2 ? 2000 + +y : +y) : 0, now = new Date();
   let y1 = yr(m[3]) || now.getUTCFullYear(); const mo1 = +m[1], mo2 = +m[4];
@@ -33,6 +33,8 @@ export default async function handler(request) {
       if (!SHEET.test(url)) return json({ ok: false, error: 'url must be a https://docs.google.com/spreadsheets/d/... link.' }, 400);
       const value = { url: url.slice(0, 1000), weekOf: day(get('weekOf')), weekEnding: day(get('weekEnding')), weekRange: String(get('weekRange') || '').trim().slice(0, 40), title: String(get('title') || '').slice(0, 120) };
       if (value.weekRange && !value.weekOf && !value.weekEnding) Object.assign(value, range(value.weekRange));
+      const found = /\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s*[-\u2013]\s*\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/.exec(value.weekRange);
+      if (found) value.weekRange = found[0].replace(/\s+/g, '');  // "A2Z Weekly Hours - 12/14-12/19" -> "12/14-12/19"
       const sql = db(); await ensureSchema(sql);
       await sql`insert into dispatch_settings (key, value, updated_by, updated_at) values ('payrollSheet', ${sql.json(value)}, 'make', now())
         on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;
