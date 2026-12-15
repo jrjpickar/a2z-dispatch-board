@@ -12,17 +12,17 @@ const get = user => new Request('https://board.test/api/slack-lookup?status=1', 
 const user = { id: 'dispatcher1', name: 'Dana Dispatcher', email: 'dana@example.com' };
 
 test('status: signed out is refused', async () => { assert.equal((await handler(get(null))).status, 401); });
-test('status: off with a reason until SLACK_USER_TOKEN and SLACK_ALLOWED_CHANNELS are set', async () => {
+test('status: off with a reason until SLACK_USER_TOKEN is set', async () => {
   delete process.env.SLACK_USER_TOKEN; delete process.env.SLACK_ALLOWED_CHANNELS;
   const r = await (await handler(get(user))).json();
   assert.equal(r.enabled, false); assert.match(r.reason, /SLACK_USER_TOKEN/); assert.equal(r.setupHint, undefined);
 });
 test('status: enabled for a dispatcher, never for a viewer; no secrets in the answer', async () => {
-  process.env.SLACK_USER_TOKEN = 'xoxp-SECRET'; process.env.SLACK_ALLOWED_CHANNELS = 'C0ALLOW01';
+  process.env.SLACK_USER_TOKEN = 'xoxp-SECRET'; delete process.env.SLACK_ALLOWED_CHANNELS;
   const { default: fresh } = await import('../netlify/functions/slack-lookup.mjs?fresh=1');
   const body = await (await fresh(get(user))).text();
   assert.equal(JSON.parse(body).enabled, true); assert.equal(JSON.parse(body).viewerName, 'Dana Dispatcher');
-  assert.doesNotMatch(body, /xoxp|C0ALLOW/);
+  assert.doesNotMatch(body, /xoxp/);
   role = 'viewer';
   assert.equal((await (await fresh(get({ ...user, id: 'viewer1' }))).json()).enabled, false);
   role = null;

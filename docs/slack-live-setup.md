@@ -10,19 +10,19 @@ Replies read `*Alex Rivera* replied via Dispatch:` + the message. The name is th
 | Variable | Required | Meaning |
 |---|---|---|
 | `SLACK_USER_TOKEN` | yes | The same `xoxp-` token the Estimating Desk uses. Used for search and thread reads. |
-| `SLACK_ALLOWED_CHANNELS` | yes | Comma-separated channel IDs (`C…`/`G…`) Dispatch may read and reply in. **This list is the access boundary.** Unset = lookup is off. |
+| `SLACK_ALLOWED_CHANNELS` | no | Optional comma-separated channel IDs (`C…`/`G…`) to restrict Dispatch to. Leave unset to use whatever the Slack token(s) can read (the bot's scopes and channel memberships). DMs and group DMs are never used. |
 | `SLACK_BOT_TOKEN` | no | `xoxb-` token. If set, replies post **as the bot**. If not, replies post with `SLACK_USER_TOKEN` and appear under that token owner's Slack name (still stamped "<name> replied via Dispatch"). |
 | `SLACK_TEAM_ID` | no | If set, the token's workspace must match. |
 | `SLACK_REPLIES_LIMIT` | no | Thread page size (default 50, max 200). Slack may clamp it. |
 
 To post as a real bot (not a person) create/install a bot with `chat:write`, invite it to each allowed channel and set `SLACK_BOT_TOKEN`.
-**Private channels.** Put the private channel's ID in `SLACK_ALLOWED_CHANNELS`. Reading a thread works if the user-token owner is a member (needs `groups:history`), or, failing that, if the bot is invited to the channel and has `groups:history` (and `channels:history` for public ones): the server tries the user token first, then the bot token. Posting needs the posting token's `chat:write` and membership. **Finding** private threads by search only covers what the user token's owner can see; a private channel only the bot is in can be opened and replied to, but won't turn up in search results. Scopes were not verified against the real Slack app (no live access here): confirm with `auth.test` / the app's scope page before launch.
+**Private channels.** Reading a thread works if the user-token owner is a member (needs `groups:history`), or, failing that, if the bot is invited to the channel and has `groups:history` (and `channels:history` for public ones): the server tries the user token first, then the bot token. Posting needs the posting token's `chat:write` and membership. **Finding** private threads by search only covers what the user token's owner can see; a private channel only the bot is in can be opened and replied to, but won't turn up in search results. Scopes were not verified against the real Slack app (no live access here): confirm with `auth.test` / the app's scope page before launch.
 Assumed scopes (checked against docs.slack.dev on 2026-12-14, re-check before launch): user token `search:read`, `channels:history`, `groups:history`, `channels:read`, `groups:read`, `users:read`; posting token `chat:write`.
 
 ## Access model (read this)
-- A shared user token sees what its owner sees. Dispatch therefore only returns content from `SLACK_ALLOWED_CHANNELS`; matches elsewhere are counted ("N sources not enabled for Dispatch") and never shown. Thread reads and replies are refused outside the list.
+- Without `SLACK_ALLOWED_CHANNELS`, access follows the Slack tokens: search shows what the user token's owner can see, and threads and replies work in any channel the user or bot token can read. DMs and group DMs are always refused. Set the list to narrow it.
 - Who may use it: any signed-in, non-blocked, **non-viewer** profile (server-enforced on every call; viewers get no button). The board has no per-job ACL, so any such user can look up any job on the board. Location is the single A2Z GHL location the session already proves.
-- This is **not** per-viewer Slack visibility: everyone sees the allow-listed channels regardless of their own Slack membership. Keep the list to channels all dispatchers may read. Private channels (`G…`) should only be listed deliberately.
+- This is **not** per-viewer Slack visibility: every dispatcher sees what the shared token sees. Set `SLACK_ALLOWED_CHANNELS` if some channels should stay out.
 
 ## Safety built in
 - Secrets only in the function; status/errors never include tokens or channel IDs. Slack is called only at `https://slack.com/api/`.

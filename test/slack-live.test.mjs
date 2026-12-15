@@ -54,8 +54,8 @@ function fakeSlack(over = {}) {
 const lookup = (env = ENV, over) => { const f = fakeSlack(over); return { ...f, l: createSlackLookup({ config: slackConfig(env), fetchImpl: f.fetchImpl }) }; };
 const terms = [{ kind: 'id', value: 'oppK3m9XqR2vLb7NdT4c' }, { kind: 'address', value: '1420 N. Maple Ridge Dr, Sacramento, CA' }];
 
-test('fails closed: no allow-list (or no token) means off and no Slack call', async () => {
-  for (const env of [{ SLACK_USER_TOKEN: 'xoxp-x' }, { SLACK_ALLOWED_CHANNELS: 'C0ALLOW01' }, {}, { SLACK_USER_TOKEN: 'xoxp-x', SLACK_ALLOWED_CHANNELS: 'not-a-channel, #general' }]) {
+test('no token means off and no Slack call', async () => {
+  for (const env of [{ SLACK_ALLOWED_CHANNELS: 'C0ALLOW01' }, {}]) {
     const { l, calls } = lookup(env);
     assert.equal(l.status().enabled, false);
     assert.ok(l.status().reason);
@@ -275,4 +275,24 @@ test('private channel the user token cannot see: bot token reads and replies; wi
   const visible = lookup({ ...env, SLACK_BOT_TOKEN: 'xoxb-BOT' });
   await visible.l.loadThread({ channelId: 'G0PRIVATE', ts: ROOT });
   assert.ok(visible.calls.every(c => c.token.startsWith('xoxp')), 'bot not used when the user token can already read it');
+});
+
+test('no allow-list: the tokens decide, but DMs and group DMs are never shown or posted to', async () => {
+  const dm = new Set(['D0DIRECT01', 'G0GROUPDM1']);
+  const f = fakeSlack({ matches: [
+    { channel: { id: 'C0SECRET1', name: 'bids' }, ts: ROOT, user: 'U1', text: 'oppK3m9XqR2vLb7NdT4c', permalink: 'https://a2z.slack.com/archives/C0SECRET1/p1700000000000100' },
+    { channel: { id: 'D0DIRECT01', is_im: true }, ts: ROOT, user: 'U1', text: 'oppK3m9XqR2vLb7NdT4c dm', permalink: 'https://a2z.slack.com/archives/D0DIRECT01/p1' },
+  ] });
+  const inner = f.fetchImpl;
+  const fetchImpl = async (url, init) => { const u = new URL(url); const b = init?.body ? JSON.parse(init.body) : Object.fromEntries(u.searchParams);
+    if (u.pathname === '/api/conversations.info' && dm.has(b.channel)) return new Response(JSON.stringify({ ok: true, channel: { id: b.channel, is_mpim: true } }), { headers: { 'content-type': 'application/json' } });
+    return inner(url, init); };
+  const l = createSlackLookup({ config: slackConfig({ SLACK_USER_TOKEN: 'xoxp-x' }), fetchImpl });
+  assert.equal(l.status().enabled, true);
+  const r = await l.search({ terms });
+  assert.ok(r.threads.length >= 1);
+  assert.ok(r.threads.every(t => t.channelId !== 'D0DIRECT01'));
+  await assert.rejects(l.loadThread({ channelId: 'D0DIRECT01', ts: ROOT }), { code: 'thread_not_found' });
+  await assert.rejects(l.loadThread({ channelId: 'G0GROUPDM1', ts: ROOT }), { code: 'thread_not_found' });
+  await assert.rejects(l.postReply({ channelId: 'G0GROUPDM1', threadTs: ROOT, text: 'x', requestId: 'r'.repeat(20), userName: 'Ann' }), { code: 'thread_not_found' });
 });

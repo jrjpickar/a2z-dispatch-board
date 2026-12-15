@@ -1,5 +1,5 @@
 // Per-job Slack conversation lookup and replies: /api/slack-lookup (see lib/slack-route.mjs and lib/slack-live.mjs).
-// Off unless SLACK_USER_TOKEN and SLACK_ALLOWED_CHANNELS are set in Netlify.
+// Off unless SLACK_USER_TOKEN is set in Netlify (SLACK_ALLOWED_CHANNELS optionally narrows it).
 import { db, ensureSchema } from './db.mjs';
 import { authorizeRead, authorizeWrite } from '../../lib/http.mjs';
 import { sessionFromRequest, profileType } from '../../lib/session.mjs';
