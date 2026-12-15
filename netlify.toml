@@ -161,6 +161,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/slack-lookup"
+  to = "/.netlify/functions/slack-lookup"
+  status = 200
+
+[[redirects]]
   from = "/api/settings"
   to = "/.netlify/functions/settings"
   status = 200

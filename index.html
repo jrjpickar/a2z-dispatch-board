@@ -4833,6 +4833,7 @@ function renderJobsTable(allJobs) {
           </div>`}
           ${eodDoneNote(jobId)}
           ${jobCostLink(jobId)}
+          ${window.A2ZSlack ? window.A2ZSlack.jobButton(j) : ''}
         </td>
       </tr>
     `;
@@ -12840,6 +12841,7 @@ document.getElementById('tcJobs').addEventListener('click', e => {
 renderHealthErrors();
 
 </script>
+<script src="/slack-lookup/slack-loader.js" defer></script>
 
 </body>
 </html>

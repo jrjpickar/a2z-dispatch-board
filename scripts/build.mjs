@@ -26,4 +26,10 @@ await mkdir('public', { recursive: true });
 await copyFile('index.html', 'public/index.html');
 await mkdir('public/driver', { recursive: true });
 for (const file of await readdir('driver-app')) await copyFile(`driver-app/${file}`, `public/driver/${file}`);
+// Slack conversation lookup (browser side). Only these three files ship; the local sandbox (fixtures, boot, server) never does.
+await mkdir('public/slack-lookup', { recursive: true });
+for (const file of ['slack-core.js', 'slack-panel.js', 'slack-loader.js']) {
+  new Script(await readFile(`slack-lookup/${file}`, 'utf8'), { filename: `slack-lookup/${file}` });
+  await copyFile(`slack-lookup/${file}`, `public/slack-lookup/${file}`);
+}
 console.log('Dashboard, driver app, functions, and blueprint syntax checked; public/index.html and public/driver/ ready.');
