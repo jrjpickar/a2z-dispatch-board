@@ -4,8 +4,8 @@
 //   POST /api/attendance { action: "add_event", worker: { contactId, phone, name }, type, date, note }
 //   POST /api/attendance { action: "void_event", id, reason }   excuse / mistake: stops counting, kept for the record
 //   POST /api/attendance { action: "change_type", id, type }    manual override of an automatic or manual event
-//   POST /api/attendance { action: "add_note", key | worker, name, phone, note }   a note on an employee (any employee, events or not)
-//   POST /api/attendance { action: "delete_note", id }                           hides the note, row kept
+//   POST /api/attendance { action: "add_note", key | worker, name, phone, note }   a note on an employee (any employee, events or not); stored in Netlify Blobs (lib/attendance-notes.mjs)
+//   POST /api/attendance { action: "delete_note", id, key }                       hides the note, entry kept
 //   POST /api/attendance { action: "run_auto" }                 check the clock now (also runs on its own, see attendance-sweep.mjs)
 // Automatic events: tardies and no-shows come from the field app clock against each worker's start time
 // (lib/attendance-auto.mjs). Dispatch can excuse, reclassify or add anything by hand; a sweep never undoes that.
@@ -21,16 +21,23 @@ import { logActivity } from '../../lib/activity.mjs';
 import { localToday, addDays } from '../../lib/dashboard-stats.mjs';
 import { detectEvents } from '../../lib/attendance-auto.mjs';
 import { cleanWorkers } from '../../lib/worker-tags.mjs';
+import { listNotes, addNote, deleteNote, cleanNoteText, NOTE_KEY } from '../../lib/attendance-notes.mjs';
 import { EVENT_TYPES, EVENT_LABELS, normalizeRules, summarize } from '../../lib/attendance.mjs';
 
 const KEY = 'attendanceRules';
+// Notes live in Netlify Blobs; if Blobs can't be read the panel still opens (with the older notes) and says so.
+const view = async (sql, rules, notesError) => {
+  let blobNotes = [], error = notesError || '';
+  try { blobNotes = await listNotes(); } catch (e) { console.error('Attendance notes unavailable', e.message); error ||= 'Notes could not be loaded right now.'; }
+  return { ...(await attendanceView(sql, rules, localToday(), blobNotes)), ...(error ? { notesError: error } : {}) };
+};
 const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(v + 'T00:00:00Z'));
 
 async function readRules(sql) {
   const [row] = await sql`select value from dispatch_settings where key = ${KEY}`;
   return normalizeRules(row?.value);
 }
-export async function attendanceView(sql, rules, today = localToday()) {
+export async function attendanceView(sql, rules, today = localToday(), blobNotes = []) {
   const rows = await sql`select id, worker_key as "key", worker_name as "name", worker_phone as "phone", event_type as "type",
       to_char(event_date, 'YYYY-MM-DD') as "date", note, created_by as "by", created_at as "at",
       source, detail, job_name as "jobName", original_type as "originalType"
@@ -44,14 +51,15 @@ export async function attendanceView(sql, rules, today = localToday()) {
   }
   const noteRows = await sql`select id, worker_key as "key", worker_name as "name", worker_phone as "phone", note, created_by as "by", created_at as "at"
     from attendance_notes where deleted_at is null order by created_at desc, id desc`;
-  for (const n of noteRows) { // someone with notes but no events still shows up
+  const allNotes = [...noteRows, ...blobNotes].sort((a, b) => String(b.at).localeCompare(String(a.at))); // old table rows and Blobs notes, newest first
+  for (const n of allNotes) { // someone with notes but no events still shows up
     const w = byWorker.get(n.key) || { key: n.key, name: n.name, phone: n.phone, events: [] };
     w.name = w.name || n.name; w.phone = w.phone || n.phone;
     (w.notes ||= []).push({ id: String(n.id), note: n.note, by: n.by, at: n.at });
     byWorker.set(n.key, w);
   }
   const employees = [...byWorker.values()].map(w => ({ key: w.key, name: w.name, phone: w.phone, notes: w.notes || [], ...summarize(w.events, rules, today) }))
-    .sort((a, b) => b.strikes - a.strikes || a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   return { rules, today, employees };
 }
 
@@ -111,7 +119,7 @@ export default async function handler(request) {
       const session = await requirePanel(request, sql, 'attendance');
       await sweepIfStale(sql);
       const [last] = await sql`select value from dispatch_settings where key = 'attendanceSweepAt'`;
-      return json({ lastCheck: last?.value?.at || null, ...(await attendanceView(sql, await readRules(sql))), types: EVENT_LABELS, senior: isBootstrapAdmin(session) });
+      return json({ lastCheck: last?.value?.at || null, ...(await view(sql, await readRules(sql))), types: EVENT_LABELS, senior: isBootstrapAdmin(session) });
     }
     await authorizeWrite(request);
     const body = await readPayload(request);
@@ -121,10 +129,10 @@ export default async function handler(request) {
       await sql`insert into dispatch_settings (key, value, updated_by, updated_at) values (${KEY}, ${sql.json(rules)}, ${session.name || ''}, now())
         on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;
       await logActivity(sql, session, 'Changed the attendance strike rules');
-      return json({ ok: true, ...(await attendanceView(sql, rules)) });
+      return json({ ok: true, ...(await view(sql, rules)) });
     }
     const session = await requirePanel(request, sql, 'attendance');
-    if (body.action === 'preview') return json({ ok: true, ...(await attendanceView(sql, normalizeRules(body.rules))) });
+    if (body.action === 'preview') return json({ ok: true, ...(await view(sql, normalizeRules(body.rules))) });
     if (body.action === 'add_event') {
       if (!EVENT_TYPES.includes(body.type)) throw new StateError('Pick tardy, call off or no-show.');
       if (!isDate(body.date)) throw new StateError('Pick the date it happened.');
@@ -146,20 +154,25 @@ export default async function handler(request) {
       if (!row) throw new StateError('That event is already voided or gone.', 404);
       await logActivity(sql, session, `Voided ${EVENT_LABELS[row.type].toLowerCase()}`, row.name, { date: row.date });
     } else if (body.action === 'add_note') {
-      const text = String(body.note || '').replace(/\r/g, '').trim().slice(0, 1000);
+      const text = cleanNoteText(body.note);
       if (!text) throw new StateError('Type the note first.');
-      const fromKey = /^(phone:\d{10}|[A-Za-z0-9_-]{1,80})$/.test(String(body.key || ''));
+      const fromKey = NOTE_KEY.test(String(body.key || ''));
       const worker = fromKey ? { key: String(body.key), name: String(body.name || '').trim().slice(0, 80), phone: String(body.phone || '').slice(0, 30) } : cleanWorkers([body.worker])[0];
       if (!worker || !(worker.name || body.worker?.name)) throw new StateError('Pick an employee.');
       const name = worker.name || String(body.worker?.name || '').trim().slice(0, 80);
-      await sql`insert into attendance_notes (worker_key, worker_name, worker_phone, note, created_by) values (${worker.key}, ${name}, ${worker.phone || ''}, ${text}, ${session.name || ''})`;
+      await addNote({ key: worker.key, name, phone: worker.phone || '', note: text, by: session.name || '' });
       await logActivity(sql, session, 'Added an attendance note', name);
     } else if (body.action === 'delete_note') {
-      const id = Number(body.id);
-      if (!Number.isSafeInteger(id) || id < 1) throw new StateError('Unknown note.');
-      const [row] = await sql`update attendance_notes set deleted_at = now(), deleted_by = ${session.name || ''} where id = ${id} and deleted_at is null returning worker_name as name`;
-      if (!row) throw new StateError('That note is already gone.', 404);
-      await logActivity(sql, session, 'Deleted an attendance note', row.name);
+      if (/^\d+$/.test(String(body.id))) { // a note from before notes moved to Blobs
+        const id = Number(body.id);
+        if (!Number.isSafeInteger(id) || id < 1) throw new StateError('Unknown note.');
+        const [row] = await sql`update attendance_notes set deleted_at = now(), deleted_by = ${session.name || ''} where id = ${id} and deleted_at is null returning worker_name as name`;
+        if (!row) throw new StateError('That note is already gone.', 404);
+        await logActivity(sql, session, 'Deleted an attendance note', row.name);
+      } else {
+        const row = await deleteNote({ key: String(body.key || ''), id: String(body.id || ''), by: session.name || '' });
+        await logActivity(sql, session, 'Deleted an attendance note', row.name);
+      }
     } else if (body.action === 'change_type') {
       const id = Number(body.id);
       if (!Number.isSafeInteger(id) || id < 1) throw new StateError('Unknown event.');
@@ -170,8 +183,8 @@ export default async function handler(request) {
       await logActivity(sql, session, `Changed ${EVENT_LABELS[row.was].toLowerCase()} to ${EVENT_LABELS[body.type].toLowerCase()}`, row.name);
     } else if (body.action === 'run_auto') {
       const result = await runSweep(sql, Date.now(), { force: true });
-      return json({ ok: true, auto: result, lastCheck: new Date().toISOString(), ...(await attendanceView(sql, await readRules(sql))) });
+      return json({ ok: true, auto: result, lastCheck: new Date().toISOString(), ...(await view(sql, await readRules(sql))) });
     } else throw new StateError('Unknown action');
-    return json({ ok: true, ...(await attendanceView(sql, await readRules(sql))) });
+    return json({ ok: true, ...(await view(sql, await readRules(sql))) });
   } catch (error) { return errorResponse(error); }
 }

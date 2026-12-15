@@ -1904,6 +1904,8 @@
   .dash-grid > .panel.collapsed > .panel-head { border-bottom: none; }
   .panel-head .dash-collapse { background: none; border: none; color: var(--ink-soft); padding: 2px 6px; margin-left: 6px; font-size: 13px; line-height: 1; cursor: pointer; }
   .panel-head .dash-collapse:hover { color: var(--orange-dark); }
+  .dash-grid > .panel > .panel-head { cursor: pointer; }
+  .dash-editing .dash-grid > .panel > .panel-head { cursor: default; }
   .panel-head .dash-head-right { display: flex; align-items: center; gap: 6px; }
   .dash-pill { font-family: 'IBM Plex Mono', monospace; font-size: 10px; padding: 1px 6px; border-radius: var(--radius); border: 1px solid var(--gold); color: var(--ink-soft); white-space: nowrap; }
   .dash-chrome { display: none; }
@@ -11384,6 +11386,7 @@ function renderAdminLabor() {
   const list = document.getElementById('adminLaborList');
   if (!list || !currentSession.isAdmin) return;
   const all = adminBoardWorkers();
+  if (typeof atData !== 'undefined' && atData && !document.activeElement?.closest?.('#atList')) renderAttendance(); // roster arrived or changed
   const q = document.getElementById('adminLaborSearch').value.trim().toLowerCase();
   const shown = all.filter(w => !q || `${w.name} ${w.phone || ''} ${[...w.roles].join(' ')}`.toLowerCase().includes(q));
   document.getElementById('adminLaborCount').textContent = `${all.length}`;
@@ -11602,7 +11605,9 @@ document.getElementById('dashHiddenTray').addEventListener('click', e => {
   applyDashLayout();
 });
 dashGrid().addEventListener('click', e => {
-  const collapse = e.target.closest('.dash-collapse');
+  // Anywhere on a panel header folds or unfolds it (the real buttons, links and fields in it keep their own job).
+  const head = e.target.closest('.panel-head');
+  const collapse = e.target.closest('.dash-collapse') || (head && !e.target.closest('button, a, input, select, textarea, label, summary') && head.parentElement.matches('.dash-grid > .panel') && head.querySelector('.dash-collapse'));
   if (collapse && !dashDraft) {
     const id = collapse.closest('.panel').dataset.panel, set = dashCollapsed();
     set.has(id) ? set.delete(id) : set.add(id); dashSaveCollapsed(set); applyDashLayout();
@@ -12078,12 +12083,31 @@ function atRulesFromForm() {
 }
 function atFillForm(r) { for (const [k, id] of Object.entries(AT_FIELDS)) document.getElementById(id).value = r[k] ?? ''; }
 const atAgo = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return !iso || isNaN(m) ? 'not yet' : m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+// Every employee on the board's rosters (crew, drivers, workers added from GHL), A to Z, with the strike
+// summary from the server when they have events or notes, and an empty one when they don't.
+const atNorm = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const atPhone10 = p => String(p || '').replace(/\D/g, '').slice(-10);
+function atEveryone() {
+  const list = [...atData.employees];
+  const byKey = new Map(list.map(e => [e.key, e])), byPhone = new Map(), byName = new Map();
+  for (const e of list) { if (atPhone10(e.phone).length === 10) byPhone.set(atPhone10(e.phone), e); byName.set(atNorm(e.name), e); }
+  const empty = { strikes: 0, status: 'ok', counts: { tardy: 0, call_off: 0, no_show: 0 }, resetsOn: '', events: [], notes: [], historyCount: 0 };
+  for (const w of (typeof adminBoardWorkers === 'function' ? adminBoardWorkers() : [])) {
+    const p = atPhone10(w.phone), nm = atNorm(w.name);
+    const key = w.id ? `id:${w.id}` : p.length === 10 ? `phone:${p}` : `name:${nm.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)}`;
+    if (!nm || byKey.has(key) || (p.length === 10 && byPhone.has(p)) || byName.has(nm)) continue;
+    const e = { ...empty, key, name: w.name, phone: w.phone || '' };
+    list.push(e); byKey.set(key, e); if (p.length === 10) byPhone.set(p, e); byName.set(nm, e);
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
 function renderAttendance() {
   const body = document.getElementById('atList'); if (!body || !atData) return;
   const q = document.getElementById('atSearch').value.trim().toLowerCase();
-  const rows = atData.employees.filter(e => !q || e.name.toLowerCase().includes(q));
-  document.getElementById('atCount').textContent = `${atData.employees.length} WITH EVENTS`;
-  document.getElementById('atRulesNote').textContent = atRulesText(atData.rules) + (atSandboxOn ? ' (Sandbox preview, not saved.)' : '') + (atData.rules.autoEnabled ? ` Last clock check: ${atAgo(atData.lastCheck)}.` : '');
+  const everyone = atEveryone();
+  const rows = everyone.filter(e => !q || e.name.toLowerCase().includes(q));
+  document.getElementById('atCount').textContent = `${everyone.length} EMPLOYEES`;
+  document.getElementById('atRulesNote').textContent = (atData.notesError ? atData.notesError + ' ' : '') + atRulesText(atData.rules) + (atSandboxOn ? ' (Sandbox preview, not saved.)' : '') + (atData.rules.autoEnabled ? ` Last clock check: ${atAgo(atData.lastCheck)}.` : '');
   const canVoid = true;
   body.innerHTML = rows.length ? rows.map(e => {
     const open = atOpen.has(e.key);
@@ -12091,7 +12115,7 @@ function renderAttendance() {
       + `<td data-label="Strikes"><span class="at-badge ${e.status}">${e.strikes} / ${atData.rules.limit}</span></td>`
       + `<td data-label="Tardy">${e.counts.tardy}</td><td data-label="Call off">${e.counts.call_off}</td><td data-label="No-show">${e.counts.no_show}</td>`
       + `<td data-label="Strikes clear">${e.strikes && e.resetsOn ? atDay(e.resetsOn) : '-'}</td>`
-      + `<td><button type="button" class="job-stage-btn edit at-toggle" data-key="${sessionEsc(e.key)}">${open ? 'Hide' : 'Details'} (${e.events.length})</button></td></tr>`;
+      + `<td><button type="button" class="job-stage-btn edit at-toggle" data-key="${sessionEsc(e.key)}">${open ? 'Hide' : 'Details &amp; notes'} (${e.events.length})</button></td></tr>`;
     if (!open) return main;
     const items = e.events.map(ev => {
       const src = ev.source === 'auto' ? '<span class="at-src">Auto</span>' : '<span class="at-src manual">Manual</span>';
@@ -12101,11 +12125,11 @@ function renderAttendance() {
         + `<span class="at-detail">${sessionEsc([ev.detail, ev.jobName, ev.note].filter(Boolean).join(' · '))}</span>${tools}`
         + `${!atSandboxOn ? `<button type="button" class="job-stage-btn cancel at-void" data-id="${sessionEsc(ev.id)}">Excuse</button>` : ''}</li>`;
     }).join('');
-    const notes = (e.notes || []).map(n => `<li class="at-note"><span class="at-detail">${sessionEsc(n.note)}</span><small>${sessionEsc(n.by || '')} · ${sessionEsc(seniorWhen(n.at))}</small><button type="button" class="job-stage-btn cancel at-note-del" data-id="${sessionEsc(n.id)}">Delete</button></li>`).join('');
+    const notes = (e.notes || []).map(n => `<li class="at-note"><span class="at-detail">${sessionEsc(n.note)}</span><small>${sessionEsc(n.by || '')} · ${sessionEsc(seniorWhen(n.at))}</small><button type="button" class="job-stage-btn cancel at-note-del" data-id="${sessionEsc(n.id)}" data-key="${sessionEsc(e.key)}">Delete</button></li>`).join('');
     const noteBox = `<div class="at-notes"><h4>Notes</h4><ul>${notes || '<li class="at-note"><span class="at-detail">No notes yet.</span></li>'}</ul>`
       + (atSandboxOn ? '' : `<div class="at-note-form"><textarea class="at-note-text" rows="2" maxlength="1000" placeholder="Add a note about ${sessionEsc(e.name)}..." data-key="${sessionEsc(e.key)}">${sessionEsc(atDrafts[e.key] || '')}</textarea><button type="button" class="btn-primary at-note-add" data-key="${sessionEsc(e.key)}" data-name="${sessionEsc(e.name)}" data-phone="${sessionEsc(e.phone || '')}">Add note</button></div>`) + '</div>';
     return main + `<tr class="at-history"><td colspan="7"><ul>${items || '<li class="old">No attendance events.</li>'}</ul>${noteBox}</td></tr>`;
-  }).join('') : `<tr><td colspan="7" class="load-state">${atData.employees.length ? 'No one matches.' : 'No attendance events logged yet.'}</td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="load-state">${atEveryone().length ? 'No one matches.' : 'No employees loaded yet.'}</td></tr>`;
 }
 function atFillWorkers() {
   const sel = document.getElementById('atWorker'); if (!sel) return;
@@ -12183,7 +12207,7 @@ document.getElementById('atList').addEventListener('input', e => { const t = e.t
 document.getElementById('atList').addEventListener('click', async e => {
   const del = e.target.closest('.at-note-del');
   if (del) { if (!confirm('Delete this note?')) return; del.disabled = true;
-    try { const d = await atApi({ action: 'delete_note', id: del.dataset.id }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Note deleted.'); } catch (err) { showToast(err.message, true); del.disabled = false; }
+    try { const d = await atApi({ action: 'delete_note', id: del.dataset.id, key: del.dataset.key }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Note deleted.'); } catch (err) { showToast(err.message, true); del.disabled = false; }
     return; }
   const add = e.target.closest('.at-note-add');
   if (add) { const text = (atDrafts[add.dataset.key] || '').trim(); if (!text) { showToast('Type the note first.', true); return; } add.disabled = true;
