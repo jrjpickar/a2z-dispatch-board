@@ -1,9 +1,9 @@
 // Attendance strikes (Admin > Employee stats). Stored in the board's Postgres: events in
 // attendance_events, the rules in dispatch_settings under "attendanceRules".
 //   GET  /api/attendance                 -> { rules, today, employees: [summary...], senior }
-//   POST /api/attendance { action: "add_event", worker: { contactId, phone, name }, type, date, note }
+//   POST /api/attendance { action: "add_event", worker: { contactId, phone, name }, type, date, note, otherStrikes? }
 //   POST /api/attendance { action: "void_event", id, reason }   excuse / mistake: stops counting, kept for the record
-//   POST /api/attendance { action: "change_type", id, type }    manual override of an automatic or manual event
+//   POST /api/attendance { action: "change_type", id, type, otherStrikes? }  manual override, including edits to Other strikes
 //   POST /api/attendance { action: "add_note", key | worker, name, phone, note }   a note on an employee (any employee, events or not); stored in Netlify Blobs (lib/attendance-notes.mjs)
 //   POST /api/attendance { action: "delete_note", id, key }                       hides the note, entry kept
 //   POST /api/attendance { action: "run_auto" }                 check the clock now (also runs on its own, see attendance-sweep.mjs)
@@ -22,7 +22,7 @@ import { localToday, addDays } from '../../lib/dashboard-stats.mjs';
 import { detectEvents } from '../../lib/attendance-auto.mjs';
 import { cleanWorkers } from '../../lib/worker-tags.mjs';
 import { listNotes, addNote, deleteNote, cleanNoteText, NOTE_KEY } from '../../lib/attendance-notes.mjs';
-import { EVENT_TYPES, EVENT_LABELS, normalizeRules, summarize } from '../../lib/attendance.mjs';
+import { EVENT_TYPES, EVENT_LABELS, isOtherStrikes, normalizeRules, summarize } from '../../lib/attendance.mjs';
 
 const KEY = 'attendanceRules';
 // Notes live in Netlify Blobs; if Blobs can't be read the panel still opens (with the older notes) and says so.
@@ -33,6 +33,13 @@ const view = async (sql, rules, notesError) => {
 };
 const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(v + 'T00:00:00Z'));
 
+function eventOtherStrikes({ type, otherStrikes }) {
+  if (!EVENT_TYPES.includes(type)) throw new StateError('Pick Tardy, Call off, No-show, or Other.');
+  if (type !== 'other') return null;
+  if (!isOtherStrikes(otherStrikes)) throw new StateError('Pick 0 to 3 strikes for Other.');
+  return otherStrikes;
+}
+
 async function readRules(sql) {
   const [row] = await sql`select value from dispatch_settings where key = ${KEY}`;
   return normalizeRules(row?.value);
@@ -40,13 +47,13 @@ async function readRules(sql) {
 export async function attendanceView(sql, rules, today = localToday(), blobNotes = []) {
   const rows = await sql`select id, worker_key as "key", worker_name as "name", worker_phone as "phone", event_type as "type",
       to_char(event_date, 'YYYY-MM-DD') as "date", note, created_by as "by", created_at as "at",
-      source, detail, job_name as "jobName", original_type as "originalType"
+      source, detail, job_name as "jobName", original_type as "originalType", other_strikes as "otherStrikes"
     from attendance_events where voided_at is null and event_date >= ${addDays(today, -500)}::date order by event_date, id`;
   const byWorker = new Map();
   for (const r of rows) {
     const w = byWorker.get(r.key) || { key: r.key, name: r.name, phone: r.phone, events: [] };
     w.name = r.name || w.name; w.phone = r.phone || w.phone; // newest wins
-    w.events.push({ id: String(r.id), type: r.type, date: r.date, note: r.note, by: r.by, at: r.at, source: r.source, detail: r.detail, jobName: r.jobName, originalType: r.originalType });
+    w.events.push({ id: String(r.id), type: r.type, date: r.date, note: r.note, by: r.by, at: r.at, source: r.source, detail: r.detail, jobName: r.jobName, originalType: r.originalType, otherStrikes: r.otherStrikes });
     byWorker.set(r.key, w);
   }
   const noteRows = await sql`select id, worker_key as "key", worker_name as "name", worker_phone as "phone", note, created_by as "by", created_at as "at"
@@ -134,7 +141,7 @@ export default async function handler(request) {
     const session = await requirePanel(request, sql, 'attendance');
     if (body.action === 'preview') return json({ ok: true, ...(await view(sql, normalizeRules(body.rules))) });
     if (body.action === 'add_event') {
-      if (!EVENT_TYPES.includes(body.type)) throw new StateError('Pick tardy, call off or no-show.');
+      const otherStrikes = eventOtherStrikes(body);
       if (!isDate(body.date)) throw new StateError('Pick the date it happened.');
       const [worker] = cleanWorkers([body.worker]);
       if (!worker) throw new StateError('Pick an employee with a GHL contact or a phone number.');
@@ -142,9 +149,9 @@ export default async function handler(request) {
       if (!name) throw new StateError('Pick an employee.');
       const [dup] = await sql`select id from attendance_events where worker_key = ${worker.key} and event_type = ${body.type} and event_date = ${body.date} and voided_at is null`;
       if (dup) throw new StateError(`${name} already has a ${EVENT_LABELS[body.type].toLowerCase()} on ${body.date}. Void it first if it is wrong.`, 409);
-      await sql`insert into attendance_events (worker_key, worker_name, worker_phone, event_type, event_date, note, created_by)
-        values (${worker.key}, ${name}, ${worker.phone}, ${body.type}, ${body.date}, ${String(body.note || '').trim().slice(0, 300)}, ${session.name || ''})`;
-      await logActivity(sql, session, `Logged ${EVENT_LABELS[body.type].toLowerCase()}`, name, { date: body.date });
+      await sql`insert into attendance_events (worker_key, worker_name, worker_phone, event_type, event_date, note, created_by, other_strikes)
+        values (${worker.key}, ${name}, ${worker.phone}, ${body.type}, ${body.date}, ${String(body.note || '').trim().slice(0, 300)}, ${session.name || ''}, ${otherStrikes})`;
+      await logActivity(sql, session, `Logged ${EVENT_LABELS[body.type].toLowerCase()}`, name, { date: body.date, ...(otherStrikes === null ? {} : { otherStrikes }) });
     } else if (body.action === 'void_event') {
       const id = Number(body.id);
       if (!Number.isSafeInteger(id) || id < 1) throw new StateError('Unknown event.');
@@ -176,11 +183,15 @@ export default async function handler(request) {
     } else if (body.action === 'change_type') {
       const id = Number(body.id);
       if (!Number.isSafeInteger(id) || id < 1) throw new StateError('Unknown event.');
-      if (!EVENT_TYPES.includes(body.type)) throw new StateError('Pick tardy, call off or no-show.');
-      const [row] = await sql`update attendance_events set original_type = coalesce(original_type, event_type), event_type = ${body.type}
-        where id = ${id} and voided_at is null and event_type <> ${body.type} returning worker_name as name, original_type as "was"`;
-      if (!row) throw new StateError('That event is gone or already that type.', 404);
-      await logActivity(sql, session, `Changed ${EVENT_LABELS[row.was].toLowerCase()} to ${EVENT_LABELS[body.type].toLowerCase()}`, row.name);
+      const otherStrikes = eventOtherStrikes(body);
+      const [row] = await sql`update attendance_events set
+        original_type = case when event_type <> ${body.type} then coalesce(original_type, event_type) else original_type end,
+        event_type = ${body.type}, other_strikes = ${otherStrikes}
+        where id = ${id} and voided_at is null
+          and (event_type <> ${body.type} or other_strikes is distinct from ${otherStrikes}::smallint)
+        returning worker_name as name, to_char(event_date, 'YYYY-MM-DD') as date`;
+      if (!row) throw new StateError('That event is gone or already has that type and strike count.', 404);
+      await logActivity(sql, session, `Updated attendance event to ${EVENT_LABELS[body.type].toLowerCase()}`, row.name, { date: row.date, ...(otherStrikes === null ? {} : { otherStrikes }) });
     } else if (body.action === 'run_auto') {
       const result = await runSweep(sql, Date.now(), { force: true });
       return json({ ok: true, auto: result, lastCheck: new Date().toISOString(), ...(await view(sql, await readRules(sql))) });

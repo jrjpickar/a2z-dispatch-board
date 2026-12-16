@@ -40,9 +40,14 @@ const AT = (() => {
     if (body.action === 'add_event') {
       let i = W.findIndex(w => w[1].slice(-10) === String(body.worker.phone).slice(-10));
       if (i < 0) { W.push([body.worker.name, body.worker.phone]); i = W.length - 1; }
-      events.push({ id: String(nid++), w: i, type: body.type, date: body.date, source: 'manual', detail: '', note: body.note || '', jobName: '', originalType: null, voided: false });
+      events.push({ id: String(nid++), w: i, type: body.type, date: body.date, source: 'manual', detail: '', note: body.note || '', jobName: '', originalType: null, otherStrikes: body.otherStrikes ?? null, voided: false });
     } else if (body.action === 'void_event') { find(body.id).voided = true; }
-    else if (body.action === 'change_type') { const e = find(body.id); e.originalType = e.originalType || e.type; e.type = body.type; }
+    else if (body.action === 'change_type') {
+      const e = find(body.id);
+      if (e.type !== body.type) e.originalType ||= e.type;
+      e.type = body.type;
+      e.otherStrikes = body.otherStrikes ?? null;
+    }
     else if (body.action === 'run_auto') {
       lastCheck = new Date().toISOString();
       if (!events.some(e => e.w === 4)) events.push(ev(4, 'no_show', 0, 'auto', 'No clock in 60+ min after the 07:00 start', '', '21 Maple Rd'));

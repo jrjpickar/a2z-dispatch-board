@@ -265,6 +265,7 @@
     white-space: nowrap;
   }
   .job-type-badge{display:inline-block;margin-top:5px;padding:3px 7px;border-radius:999px;font:700 9px 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase}
+  .job-type-badge.comeback{background:#fde7d6;color:#9a3d10;border:1px solid #f1b88f}
   .job-type-badge.change-order{background:#dceaf7;color:#275c8e;border:1px solid #aac9e4}
   /* Change orders linked to a parent job: a note on the parent row, a "for ..." line on the change order. */
   .co-note{min-width:170px;margin-top:6px;padding:5px 8px;border:1px solid #aac9e4;border-left:3px solid #275c8e;border-radius:var(--radius);background:#eef5fb;font-size:12px;line-height:1.45;color:#23415e}
@@ -286,6 +287,7 @@
   .co-picker-option small{display:block;color:var(--ink-soft);font-size:11px;margin-top:2px}
   .co-picker-group{font:700 9px 'IBM Plex Mono',monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft);margin:6px 2px 2px}
   .co-picker-empty{font-size:12px;color:var(--ink-soft);padding:6px 2px}
+  #comebackParentField[hidden],#jobValueField[hidden],#comebackValueNote[hidden]{display:none}
   .co-picker-hint{margin:8px 2px 0;font-size:12px;color:var(--ink-soft)}
   .co-picker-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 
@@ -916,6 +918,16 @@
   .jld-foot .btn-ghost { color: #555; border-color: #ccc; } .jld-foot a.btn-ghost { text-decoration: none; display: inline-flex; align-items: center; }
   .job-log-edit { display: inline-block; margin-top: 6px; margin-right: 8px; padding: 3px 9px; border: 1px solid var(--orange); border-radius: 999px; background: none; color: var(--orange-dark); font: 600 11px 'Inter', sans-serif; cursor: pointer; }
   .job-log-edit:hover { background: var(--orange); color: #fff; }
+  /* Edit job log opens the Word editor and the EOD Google Sheet side by side */
+  .jld-wrap { width: 100%; max-width: 860px; display: block; }
+  .jld-wrap.has-sheet { max-width: 1840px; display: grid; grid-template-columns: minmax(0, 860px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .jld-wrap .jld-page { max-width: none; }
+  .jld-sheet { position: sticky; top: 0; height: calc(100vh - 48px); display: flex; flex-direction: column; background: #fff; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.35); overflow: hidden; }
+  .jld-sheet[hidden] { display: none; }
+  .jld-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #ddd; font: 600 12px 'Inter', sans-serif; color: #1b1c1e; }
+  .jld-sheet-head a { color: var(--orange-dark); }
+  .jld-sheet iframe { flex: 1; width: 100%; border: 0; }
+  @media (max-width: 1100px) { .jld-wrap.has-sheet { grid-template-columns: minmax(0, 1fr); } .jld-sheet { position: static; height: 70vh; } }
   .job-log-edited { display: block; margin-top: 4px; font: 600 10px 'IBM Plex Mono', monospace; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
   @media (max-width: 760px) { .jld-page { padding: 18px 14px; } .jld-grid, .jld-two { grid-template-columns: 1fr; } .jld-cell { border-right: 0; } .jld-tools { grid-template-columns: 1fr 1fr; } .jld-tools > div { border-bottom: 1px solid #222; } }
   /* View PDF (EOD Done > Completed job log): opens in a viewer on the page */
@@ -1350,6 +1362,7 @@
   body.dark-mode .job-stage-btn.edit:hover{background:#31445a!important;color:#c3e2fb;border-color:#416989}
   body.dark-mode .job-stage-btn.reset{background:#303438!important;color:#d6dade}
   body.dark-mode .crew-chip.empty-slot{color:#bdc2c7;border-color:#737980}
+  body.dark-mode .job-type-badge.comeback{background:#4a2a18;color:#ffc9a3;border-color:#8a5530}
   body.dark-mode .job-type-badge.change-order{background:#263c50;color:#a9d5fa;border-color:#416989}
   body.dark-mode .co-note{background:#1d2a36;border-color:#416989;color:#c9def0}
   body.dark-mode .co-note-label,body.dark-mode .co-parent-note,body.dark-mode .co-note-link{color:#a9d5fa}
@@ -1809,6 +1822,7 @@
   .at-note-form { display: flex; gap: 8px; align-items: flex-start; padding-top: 4px; }
   .at-note-form textarea { flex: 1; min-height: 40px; }
   .at-history td { background: rgba(127,127,127,.07); }
+  #atOtherField[hidden] { display: none; }
   .at-history ul { list-style: none; margin: 0; padding: 4px 0; }
   .at-history li { display: flex; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
   .at-history li.old { opacity: .55; }
@@ -1885,6 +1899,8 @@
   .dash-grid > .panel.collapsed > .panel-head { border-bottom: none; }
   .panel-head .dash-collapse { background: none; border: none; color: var(--ink-soft); padding: 2px 6px; margin-left: 6px; font-size: 13px; line-height: 1; cursor: pointer; }
   .panel-head .dash-collapse:hover { color: var(--orange-dark); }
+  .dash-grid > .panel > .panel-head { cursor: pointer; }
+  .dash-editing .dash-grid > .panel > .panel-head { cursor: default; }
   .panel-head .dash-head-right { display: flex; align-items: center; gap: 6px; }
   .dash-pill { font-family: 'IBM Plex Mono', monospace; font-size: 10px; padding: 1px 6px; border-radius: var(--radius); border: 1px solid var(--gold); color: var(--ink-soft); white-space: nowrap; }
   .dash-chrome { display: none; }
@@ -1986,6 +2002,74 @@
 .crew-text-plan{margin:6px 0}.crew-text-plan select,.crew-text-plan input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--border);border-radius:4px;padding:4px}
 .crew-text-custom:not([hidden]){display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
 .crew-assign-panel.no-text :is(.crew-text-plan,.crew-worker-text-plan){display:none}
+
+  /* Health: one verdict, a ring, then only what needs work. */
+  #healthDispatchView { padding:20px; --hl-pass:#329253; --hl-warn:#bc7b15; --hl-fail:#cf4545; --hl-idle:#9aa0a6; }
+  #healthDispatchView [data-status="pass"] { --hl:var(--hl-pass); }
+  #healthDispatchView [data-status="warn"], #healthDispatchView [data-status="skipped"] { --hl:var(--hl-warn); }
+  #healthDispatchView [data-status="fail"] { --hl:var(--hl-fail); }
+  #healthDispatchView [data-status="untested"] { --hl:var(--hl-idle); }
+  .hl-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .hl-head h2 { margin:0; } .hl-head p { margin:4px 0 0; color:var(--ink-soft); font-size:13px; }
+  .hl-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .hl-hero { display:flex; align-items:center; gap:20px; margin:16px 0; padding:18px; border-radius:14px; background:color-mix(in srgb, var(--hl) 10%, var(--card)); border:1px solid color-mix(in srgb, var(--hl) 35%, var(--border)); }
+  .hl-ring { flex:none; width:96px; height:96px; border-radius:50%; display:grid; place-items:center; background:var(--hl-ring, conic-gradient(var(--hl-idle) 0 100%)); }
+  .hl-ring > div { width:72px; height:72px; border-radius:50%; background:var(--card); display:grid; place-content:center; text-align:center; line-height:1.1; }
+  .hl-ring b { font-size:22px; } .hl-ring small { font-size:11px; color:var(--ink-soft); }
+  .hl-verdict { font-size:22px; font-weight:700; color:var(--hl); }
+  .hl-hero p { margin:4px 0 8px; font-size:13px; color:var(--ink-soft); }
+  .hl-keys { display:flex; flex-wrap:wrap; gap:6px; }
+  .hl-key { font-size:12px; font-weight:600; padding:3px 9px; border-radius:99px; color:var(--hl); background:color-mix(in srgb, var(--hl) 14%, var(--card)); }
+  .hl-h { margin:20px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); }
+  .hl-issues { display:grid; gap:10px; }
+  .hl-issue { display:flex; gap:12px; align-items:flex-start; padding:14px; border-radius:12px; background:var(--card); border:1px solid var(--border); border-left:5px solid var(--hl); overflow-wrap:anywhere; }
+  .hl-issue .hl-body { flex:1; min-width:0; } .hl-issue p { margin:4px 0; font-size:13px; }
+  .hl-fix { padding:7px 10px; border-radius:8px; background:color-mix(in srgb, var(--hl) 10%, var(--card)); }
+  .hl-fix span { font-weight:700; margin-right:6px; color:var(--hl); }
+  .hl-issue small, .hl-tile small { color:var(--ink-soft); font-size:11px; }
+  .hl-dot { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; color:#fff; background:var(--hl); font-weight:700; font-size:13px; }
+  .hl-tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; }
+  .hl-tile { display:flex; gap:8px; align-items:center; text-align:left; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--ink); font:inherit; font-size:13px; overflow-wrap:anywhere; }
+  button.hl-tile { cursor:pointer; } button.hl-tile:hover { border-color:var(--hl); }
+  .hl-tile > span:last-child { display:grid; }
+  .hl-more { margin-top:14px; border:1px solid var(--border); border-radius:10px; padding:10px 14px; background:var(--card); }
+  .hl-more summary { cursor:pointer; font-weight:600; } .hl-more[open] summary { margin-bottom:10px; }
+  #healthErrors { white-space:pre-wrap; font-size:12px; margin-top:8px; }
+  @media (max-width:600px) { .hl-hero { flex-direction:column; text-align:center; } .hl-keys { justify-content:center; } }
+  /* Admin > Field App Access: worker phone clock, drawn as an iPhone. */
+  .phone-clock { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; margin:16px; padding-top:14px; border-top:1px solid var(--border); }
+  .phone-clock-side { flex:1 1 240px; display:grid; gap:8px; align-content:start; }
+  .phone-clock-side h3 { margin:0; font-size:15px; } .phone-clock-side p { margin:0; font-size:12.5px; color:var(--ink-soft); }
+  .phone-clock-side select { padding:8px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--ink); font:inherit; }
+  .iphone { flex:none; width:300px; height:610px; padding:11px; border-radius:50px; background:#1b1c1e; box-shadow:0 0 0 2px #3a3b3e, 0 18px 40px #0004; box-sizing:border-box; }
+  .iphone-screen { position:relative; height:100%; border-radius:40px; overflow:hidden; background:#f2f2f7; color:#1c1d1f; display:flex; flex-direction:column; font:14px -apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif; }
+  .ios-status { display:flex; justify-content:space-between; align-items:center; padding:14px 26px 6px; font-weight:600; font-size:14px; }
+  .ios-island { width:86px; height:24px; border-radius:14px; background:#000; }
+  .ios-icons { display:flex; gap:5px; align-items:center; } .ios-icons svg { height:11px; }
+  .ph-top { padding:6px 18px 10px; } .ph-top b { display:block; font-size:24px; font-weight:700; letter-spacing:-.02em; } .ph-top small { color:#6e6e73; font-size:13px; }
+  .ph-scroll { flex:1; overflow:auto; padding:0 14px 30px; }
+  .ph-card { background:#fff; border-radius:16px; padding:16px; display:grid; gap:8px; box-shadow:0 1px 2px #0000000d; }
+  .ph-cap { font-size:12px; font-weight:700; letter-spacing:.06em; color:#8e8e93; display:flex; align-items:center; gap:6px; }
+  .ph-card.on .ph-cap { color:#2e7d4f; } .ph-card.on .ph-cap::before { content:''; width:8px; height:8px; border-radius:50%; background:#34c759; }
+  .ph-timer { font-size:38px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .ph-sub { font-size:13px; color:#3c3c43; }
+  .ph-pill { display:flex; gap:7px; align-items:center; font-size:12px; padding:7px 10px; border-radius:10px; background:#e3f5e8; color:#1f6b3a; }
+  .ph-pill i { width:7px; height:7px; border-radius:50%; background:#34c759; flex:none; } .ph-pill.off { background:#fff4d6; color:#7a5d10; } .ph-pill.off i { background:#ff9f0a; }
+  .ph-btn { text-align:center; padding:14px; border-radius:14px; font-weight:700; font-size:16px; color:#fff; background:#34c759; } .ph-btn.out { background:#1c1d1f; }
+  .ph-h { margin:18px 4px 6px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#6e6e73; }
+  .ph-list { list-style:none; margin:0; padding:0; background:#fff; border-radius:14px; overflow:hidden; }
+  .ph-list li { display:grid; gap:2px; padding:10px 14px; border-bottom:1px solid #e5e5ea; font-size:13px; } .ph-list li:last-child { border-bottom:0; }
+  .ph-day { margin-bottom:8px; } .ph-dayhead { margin:10px 4px 4px; font-size:12px; font-weight:600; color:#3a3a3c; }
+  .ph-list span { color:#6e6e73; font-size:12px; } .ph-empty { padding:14px; color:#8e8e93; font-size:13px; text-align:center; }
+  .ios-home { position:absolute; left:50%; bottom:8px; width:110px; height:5px; margin-left:-55px; border-radius:3px; background:#1c1d1f; }
+  .ph-msg { margin:auto 20px; text-align:center; color:#6e6e73; font-size:13px; }
+  .clock-dialog { max-width:600px; width:calc(100% - 30px); background:var(--card,#fff); color:var(--ink,#222); border:1px solid #888; border-radius:12px; padding:24px; }
+  #healthDispatchView .btn-ghost, #tcWorkerRefresh, .clock-dialog .btn-ghost { color:var(--ink); border-color:var(--border); background:var(--card); }
+  .clock-dialog input,.clock-dialog textarea { background:var(--card); color:var(--ink); border:1px solid var(--border); padding:8px; }
+  .clock-dialog::backdrop { background:#0008; }
+  .clock-dialog label { display:block; margin:12px 0; }
+  .clock-dialog input,.clock-dialog textarea { display:block; width:100%; box-sizing:border-box; }
+  .clock-audit { font-size:12px; margin:8px 0; overflow-wrap:anywhere; }
 </style>
 <style>
 .sandbox-banner{padding:10px 24px;background:#fff1d2;color:#6c4812;font:600 12px 'Inter',system-ui,sans-serif;display:flex;justify-content:space-between;gap:16px}
@@ -2128,6 +2212,7 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
   <button class="dispatch-view-tab" id="logisticsViewTab" data-view="logistics" role="tab" aria-selected="false">Logistics</button>
   <button class="dispatch-view-tab" id="scheduleViewTab" data-view="schedule" role="tab" aria-selected="false">Schedule</button>
   <button class="dispatch-view-tab" id="completedViewTab" data-view="completed" role="tab" aria-selected="false">Completed</button>
+  <button class="dispatch-view-tab" id="healthViewTab" data-view="health" role="tab" aria-selected="false" hidden>Health</button>
   <button class="dispatch-view-tab active" id="adminViewTab" data-view="admin" role="tab" aria-selected="true">Admin</button>
 </div>
 
@@ -2183,7 +2268,8 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
         <summary><b>Manual override</b>: add an event by hand (call offs, or anything the Time Clock missed)</summary>
         <div class="jc-rate-grid">
           <label>Employee<select id="atWorker"><option value="">Pick an employee</option></select></label>
-          <label>What happened<select id="atType"><option value="tardy">Tardy</option><option value="call_off">Call off</option><option value="no_show">No-show</option></select></label>
+          <label>What happened<select id="atType"><option value="tardy">Tardy</option><option value="call_off">Call off</option><option value="no_show">No-show</option><option value="other">Other</option></select></label>
+          <label id="atOtherField" hidden>Other strikes<select id="atOtherStrikes"></select></label>
           <label>Date<input type="date" id="atDate"></label>
           <label>Note (optional)<input type="text" id="atNote" maxlength="300"></label>
         </div>
@@ -2228,8 +2314,9 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
 // Reset modes:
 //   rolling: an event counts for 90 days after it happened.
 //   cycle:   fixed 90 day periods counted from cycleStart; a new period starts at 0.
-const EVENT_TYPES = ['tardy', 'call_off', 'no_show'];
-const EVENT_LABELS = { tardy: 'Tardy', call_off: 'Call off', no_show: 'No-show' };
+const EVENT_LABELS = { tardy: 'Tardy', call_off: 'Call off', no_show: 'No-show', other: 'Other' };
+const EVENT_TYPES = Object.keys(EVENT_LABELS);
+const isOtherStrikes = n => Number.isInteger(n) && n >= 0 && n <= 3;
 const DEFAULT_RULES = Object.freeze({
   tardiesForFirstStrike: 2, // this many tardies earn the first tardy strike
   strikesPerExtraTardy: 1,  // each tardy after that
@@ -2269,7 +2356,7 @@ function normalizeRules(input) {
   };
 }
 
-// Events: [{ id?, type, date }]; voided ones are ignored by the caller.
+// Other events carry their own strike count. Voided events are ignored by the caller.
 const clean = events => (Array.isArray(events) ? events : [])
   .filter(e => EVENT_TYPES.includes(e?.type) && isDate(e?.date))
   .sort((a, b) => a.date.localeCompare(b.date) || String(a.id ?? '').localeCompare(String(b.id ?? ''), undefined, { numeric: true }));
@@ -2294,6 +2381,8 @@ function strikeRun(events, rules) {
     if (e.type === 'tardy') {
       tardies += 1;
       strikes = tardies === rules.tardiesForFirstStrike ? 1 : tardies > rules.tardiesForFirstStrike ? rules.strikesPerExtraTardy : 0;
+    } else if (e.type === 'other') {
+      strikes = isOtherStrikes(e.otherStrikes) ? e.otherStrikes : 0;
     } else strikes = e.type === 'call_off' ? rules.callOff : rules.noShow;
     return [e, strikes];
   }));
@@ -2310,7 +2399,10 @@ function summarize(events, rulesInput, today) {
   const rows = all.map(e => ({ ...e, counts: run.has(e), strikes: run.get(e) ?? 0 }));
   // Next day an event drops off (rolling) or the period resets (cycle).
   let resetsOn = win.resetsOn;
-  if (rules.mode === 'rolling' && counting.length) resetsOn = addDays(counting[0].date, rules.windowDays);
+  if (rules.mode === 'rolling') {
+    const first = counting.find(e => e.type !== 'other' || run.get(e) > 0);
+    if (first) resetsOn = addDays(first.date, rules.windowDays);
+  }
   const tardies = counting.filter(e => e.type === 'tardy').length;
   return {
     strikes,
@@ -2365,9 +2457,14 @@ const AT = (() => {
     if (body.action === 'add_event') {
       let i = W.findIndex(w => w[1].slice(-10) === String(body.worker.phone).slice(-10));
       if (i < 0) { W.push([body.worker.name, body.worker.phone]); i = W.length - 1; }
-      events.push({ id: String(nid++), w: i, type: body.type, date: body.date, source: 'manual', detail: '', note: body.note || '', jobName: '', originalType: null, voided: false });
+      events.push({ id: String(nid++), w: i, type: body.type, date: body.date, source: 'manual', detail: '', note: body.note || '', jobName: '', originalType: null, otherStrikes: body.otherStrikes ?? null, voided: false });
     } else if (body.action === 'void_event') { find(body.id).voided = true; }
-    else if (body.action === 'change_type') { const e = find(body.id); e.originalType = e.originalType || e.type; e.type = body.type; }
+    else if (body.action === 'change_type') {
+      const e = find(body.id);
+      if (e.type !== body.type) e.originalType ||= e.type;
+      e.type = body.type;
+      e.otherStrikes = body.otherStrikes ?? null;
+    }
     else if (body.action === 'run_auto') {
       lastCheck = new Date().toISOString();
       if (!events.some(e => e.w === 4)) events.push(ev(4, 'no_show', 0, 'auto', 'No clock in 60+ min after the 07:00 start', '', '21 Maple Rd'));
@@ -2387,7 +2484,9 @@ const adminBoardWorkers = () => [['Ana Lopez', '+12065550101'], ['Marta Cruz', '
 let atData = null, atOpen = new Set(), atSandboxOn = false;
 const atDrafts = {}; // unsent note text per employee survives a redraw
 const AT_FIELDS = { tardiesForFirstStrike: 'atTardiesFirst', strikesPerExtraTardy: 'atTardyExtra', callOff: 'atCallOff', noShow: 'atNoShow', limit: 'atLimit', windowDays: 'atWindow', mode: 'atMode', cycleStart: 'atCycleStart', autoEnabled: 'atAuto', graceMinutes: 'atGrace', noShowAfterMinutes: 'atNoShowAfter' };
-const AT_LABEL = { tardy: 'Tardy', call_off: 'Call off', no_show: 'No-show' };
+const AT_LABEL = { tardy: 'Tardy', call_off: 'Call off', no_show: 'No-show', other: 'Other' };
+const atStrikeOptions = selected => '<option value="" disabled' + (selected == null ? ' selected' : '') + '>Pick strikes</option>'
+  + [0, 1, 2, 3].map(n => `<option value="${n}"${n === selected ? ' selected' : ''}>${n} strike${n === 1 ? '' : 's'}</option>`).join('');
 async function atApi(body) {
   const res = await fetchWithTimeout('/api/attendance', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { Accept: 'application/json' } }, 25000);
   const data = await res.json().catch(() => ({}));
@@ -2405,12 +2504,31 @@ function atRulesFromForm() {
 }
 function atFillForm(r) { for (const [k, id] of Object.entries(AT_FIELDS)) document.getElementById(id).value = r[k] ?? ''; }
 const atAgo = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return !iso || isNaN(m) ? 'not yet' : m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+// Every employee on the board's rosters (crew, drivers, workers added from GHL), A to Z, with the strike
+// summary from the server when they have events or notes, and an empty one when they don't.
+const atNorm = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const atPhone10 = p => String(p || '').replace(/\D/g, '').slice(-10);
+function atEveryone() {
+  const list = [...atData.employees];
+  const byKey = new Map(list.map(e => [e.key, e])), byPhone = new Map(), byName = new Map();
+  for (const e of list) { if (atPhone10(e.phone).length === 10) byPhone.set(atPhone10(e.phone), e); byName.set(atNorm(e.name), e); }
+  const empty = { strikes: 0, status: 'ok', counts: { tardy: 0, call_off: 0, no_show: 0 }, resetsOn: '', events: [], notes: [], historyCount: 0 };
+  for (const w of (typeof adminBoardWorkers === 'function' ? adminBoardWorkers() : [])) {
+    const p = atPhone10(w.phone), nm = atNorm(w.name);
+    const key = w.id ? `id:${w.id}` : p.length === 10 ? `phone:${p}` : `name:${nm.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)}`;
+    if (!nm || byKey.has(key) || (p.length === 10 && byPhone.has(p)) || byName.has(nm)) continue;
+    const e = { ...empty, key, name: w.name, phone: w.phone || '' };
+    list.push(e); byKey.set(key, e); if (p.length === 10) byPhone.set(p, e); byName.set(nm, e);
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
 function renderAttendance() {
   const body = document.getElementById('atList'); if (!body || !atData) return;
   const q = document.getElementById('atSearch').value.trim().toLowerCase();
-  const rows = atData.employees.filter(e => !q || e.name.toLowerCase().includes(q));
-  document.getElementById('atCount').textContent = `${atData.employees.length} WITH EVENTS`;
-  document.getElementById('atRulesNote').textContent = atRulesText(atData.rules) + (atSandboxOn ? ' (Sandbox preview, not saved.)' : '') + (atData.rules.autoEnabled ? ` Last clock check: ${atAgo(atData.lastCheck)}.` : '');
+  const everyone = atEveryone();
+  const rows = everyone.filter(e => !q || e.name.toLowerCase().includes(q));
+  document.getElementById('atCount').textContent = `${everyone.length} EMPLOYEES`;
+  document.getElementById('atRulesNote').textContent = (atData.notesError ? atData.notesError + ' ' : '') + atRulesText(atData.rules) + (atSandboxOn ? ' (Sandbox preview, not saved.)' : '') + (atData.rules.autoEnabled ? ` Last clock check: ${atAgo(atData.lastCheck)}.` : '');
   const canVoid = true;
   body.innerHTML = rows.length ? rows.map(e => {
     const open = atOpen.has(e.key);
@@ -2418,21 +2536,23 @@ function renderAttendance() {
       + `<td data-label="Strikes"><span class="at-badge ${e.status}">${e.strikes} / ${atData.rules.limit}</span></td>`
       + `<td data-label="Tardy">${e.counts.tardy}</td><td data-label="Call off">${e.counts.call_off}</td><td data-label="No-show">${e.counts.no_show}</td>`
       + `<td data-label="Strikes clear">${e.strikes && e.resetsOn ? atDay(e.resetsOn) : '-'}</td>`
-      + `<td><button type="button" class="job-stage-btn edit at-toggle" data-key="${sessionEsc(e.key)}">${open ? 'Hide' : 'Details'} (${e.events.length})</button></td></tr>`;
+      + `<td><button type="button" class="job-stage-btn edit at-toggle" data-key="${sessionEsc(e.key)}">${open ? 'Hide' : 'Details &amp; notes'} (${e.events.length})</button></td></tr>`;
     if (!open) return main;
     const items = e.events.map(ev => {
       const src = ev.source === 'auto' ? '<span class="at-src">Auto</span>' : '<span class="at-src manual">Manual</span>';
-      const changed = ev.originalType ? `<small>(was ${AT_LABEL[ev.originalType]})</small>` : '';
-      const tools = ev.counts && !atSandboxOn ? `<select class="at-type" data-id="${sessionEsc(ev.id)}" aria-label="Change type">${Object.entries(AT_LABEL).map(([k, l]) => `<option value="${k}"${k === ev.type ? ' selected' : ''}>${l}</option>`).join('')}</select>` : '';
+      const changed = ev.originalType && ev.originalType !== ev.type ? `<small>(was ${AT_LABEL[ev.originalType]})</small>` : '';
+      const tools = ev.counts && !atSandboxOn
+        ? `<select class="at-type" data-id="${sessionEsc(ev.id)}" data-type="${ev.type}" aria-label="Change type">${Object.entries(AT_LABEL).map(([k, l]) => `<option value="${k}"${k === ev.type ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+          + `<select class="at-other-strikes" aria-label="Other strikes"${ev.type === 'other' ? '' : ' hidden'}>${atStrikeOptions(ev.otherStrikes)}</select>` : '';
       return `<li class="${ev.counts ? '' : 'old'}"><b>${AT_LABEL[ev.type]}</b> ${changed}${src}<span>${atDay(ev.date)}</span><span>${ev.counts ? `+${ev.strikes} strike${ev.strikes === 1 ? '' : 's'}` : 'before the reset (history)'}</span>`
         + `<span class="at-detail">${sessionEsc([ev.detail, ev.jobName, ev.note].filter(Boolean).join(' · '))}</span>${tools}`
         + `${!atSandboxOn ? `<button type="button" class="job-stage-btn cancel at-void" data-id="${sessionEsc(ev.id)}">Excuse</button>` : ''}</li>`;
     }).join('');
-    const notes = (e.notes || []).map(n => `<li class="at-note"><span class="at-detail">${sessionEsc(n.note)}</span><small>${sessionEsc(n.by || '')} · ${sessionEsc(seniorWhen(n.at))}</small><button type="button" class="job-stage-btn cancel at-note-del" data-id="${sessionEsc(n.id)}">Delete</button></li>`).join('');
+    const notes = (e.notes || []).map(n => `<li class="at-note"><span class="at-detail">${sessionEsc(n.note)}</span><small>${sessionEsc(n.by || '')} · ${sessionEsc(seniorWhen(n.at))}</small><button type="button" class="job-stage-btn cancel at-note-del" data-id="${sessionEsc(n.id)}" data-key="${sessionEsc(e.key)}">Delete</button></li>`).join('');
     const noteBox = `<div class="at-notes"><h4>Notes</h4><ul>${notes || '<li class="at-note"><span class="at-detail">No notes yet.</span></li>'}</ul>`
       + (atSandboxOn ? '' : `<div class="at-note-form"><textarea class="at-note-text" rows="2" maxlength="1000" placeholder="Add a note about ${sessionEsc(e.name)}..." data-key="${sessionEsc(e.key)}">${sessionEsc(atDrafts[e.key] || '')}</textarea><button type="button" class="btn-primary at-note-add" data-key="${sessionEsc(e.key)}" data-name="${sessionEsc(e.name)}" data-phone="${sessionEsc(e.phone || '')}">Add note</button></div>`) + '</div>';
     return main + `<tr class="at-history"><td colspan="7"><ul>${items || '<li class="old">No attendance events.</li>'}</ul>${noteBox}</td></tr>`;
-  }).join('') : `<tr><td colspan="7" class="load-state">${atData.employees.length ? 'No one matches.' : 'No attendance events logged yet.'}</td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="load-state">${atEveryone().length ? 'No one matches.' : 'No employees loaded yet.'}</td></tr>`;
 }
 function atFillWorkers() {
   const sel = document.getElementById('atWorker'); if (!sel) return;
@@ -2481,9 +2601,26 @@ document.getElementById('atRunAuto').addEventListener('click', async e => {
   try { const d = await atApi({ action: 'run_auto' }); atData = { ...atData, rules: d.rules, employees: d.employees, lastCheck: d.lastCheck }; renderAttendance(); showToast(d.auto?.skipped ? 'Automatic tracking is off.' : d.auto?.added ? `Logged ${d.auto.added} new.` : 'Checked. Nothing new.'); }
   catch (err) { showToast(err.message, true); } finally { btn.disabled = false; }
 });
+const atOtherInput = document.getElementById('atOtherStrikes');
+atOtherInput.innerHTML = atStrikeOptions(null);
+document.getElementById('atType').addEventListener('change', e => {
+  document.getElementById('atOtherField').hidden = e.target.value !== 'other';
+  atOtherInput.value = '';
+});
 document.getElementById('atList').addEventListener('change', async e => {
-  const sel = e.target.closest('.at-type'); if (!sel) return;
-  try { const d = await atApi({ action: 'change_type', id: sel.dataset.id, type: sel.value }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Changed.'); }
+  if (!e.target.matches('.at-type, .at-other-strikes')) return;
+  const row = e.target.closest('li');
+  const typeInput = row.querySelector('.at-type'), strikeInput = row.querySelector('.at-other-strikes');
+  const type = typeInput.value;
+  strikeInput.hidden = type !== 'other';
+  if (e.target === typeInput && (type === 'other' || type === typeInput.dataset.type)) return;
+  const change = { action: 'change_type', id: typeInput.dataset.id, type };
+  if (type === 'other') {
+    if (strikeInput.value === '') return;
+    change.otherStrikes = Number(strikeInput.value);
+  }
+  typeInput.disabled = strikeInput.disabled = true;
+  try { const d = await atApi(change); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Changed.'); }
   catch (err) { showToast(err.message, true); renderAttendance(); }
 });
 document.getElementById('atSearch').addEventListener('input', renderAttendance);
@@ -2500,17 +2637,21 @@ document.getElementById('atAdd').addEventListener('click', async e => {
   const btn = e.currentTarget, who = document.getElementById('atWorker').value;
   if (!who) { showToast('Pick an employee.', true); return; }
   if (atSandboxOn) { showToast('Close the Sandbox to log real events.', true); return; }
+  const type = document.getElementById('atType').value;
+  if (type === 'other' && atOtherInput.value === '') { showToast('Pick 0 to 3 strikes for Other.', true); atOtherInput.focus(); return; }
   btn.disabled = true;
   try {
-    const d = await atApi({ action: 'add_event', worker: JSON.parse(who), type: document.getElementById('atType').value, date: document.getElementById('atDate').value, note: document.getElementById('atNote').value });
-    atData = { ...atData, rules: d.rules, employees: d.employees }; document.getElementById('atNote').value = ''; renderAttendance(); showToast('Logged.');
+    const event = { action: 'add_event', worker: JSON.parse(who), type, date: document.getElementById('atDate').value, note: document.getElementById('atNote').value };
+    if (type === 'other') event.otherStrikes = Number(atOtherInput.value);
+    const d = await atApi(event);
+    atData = { ...atData, rules: d.rules, employees: d.employees }; document.getElementById('atNote').value = ''; atOtherInput.value = ''; renderAttendance(); showToast('Logged.');
   } catch (err) { showToast(err.message, true); } finally { btn.disabled = false; }
 });
 document.getElementById('atList').addEventListener('input', e => { const t = e.target.closest('.at-note-text'); if (t) atDrafts[t.dataset.key] = t.value; });
 document.getElementById('atList').addEventListener('click', async e => {
   const del = e.target.closest('.at-note-del');
   if (del) { if (!confirm('Delete this note?')) return; del.disabled = true;
-    try { const d = await atApi({ action: 'delete_note', id: del.dataset.id }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Note deleted.'); } catch (err) { showToast(err.message, true); del.disabled = false; }
+    try { const d = await atApi({ action: 'delete_note', id: del.dataset.id, key: del.dataset.key }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Note deleted.'); } catch (err) { showToast(err.message, true); del.disabled = false; }
     return; }
   const add = e.target.closest('.at-note-add');
   if (add) { const text = (atDrafts[add.dataset.key] || '').trim(); if (!text) { showToast('Type the note first.', true); return; } add.disabled = true;

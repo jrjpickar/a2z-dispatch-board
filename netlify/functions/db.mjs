@@ -195,7 +195,7 @@ async function createSchema(sql) {
   await sql`create table if not exists dispatch_settings (
     key text primary key, value jsonb not null, updated_by text not null default '', updated_at timestamptz not null default now()
   )`;
-  // Attendance strikes: one row per tardy / call off / no-show. Rows are never deleted
+  // Attendance strikes: one row per event. Rows are never deleted
   // (a mistake is voided), so each employee keeps their full history past the 90 day reset.
   await sql`create table if not exists attendance_events (
     id bigserial primary key, worker_key text not null, worker_name text not null default '', worker_phone text not null default '',
@@ -211,6 +211,7 @@ async function createSchema(sql) {
   await sql`alter table attendance_events add column if not exists job_name text not null default ''`;
   await sql`alter table attendance_events add column if not exists detail text not null default ''`;
   await sql`alter table attendance_events add column if not exists original_type text`;
+  await sql`alter table attendance_events add column if not exists other_strikes smallint check (other_strikes between 0 and 3)`;
   await sql`alter table attendance_events add column if not exists void_reason text not null default ''`;
   await sql`create unique index if not exists attendance_events_auto_key on attendance_events (auto_key) where auto_key is not null`;
   // Notes dispatch keeps on an employee (Admin > Employee stats). Deleting one hides it; the row stays.

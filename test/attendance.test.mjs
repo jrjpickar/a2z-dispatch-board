@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarize, normalizeRules, activeWindow, DEFAULT_RULES } from '../lib/attendance.mjs';
+import { summarize, normalizeRules, activeWindow, isOtherStrikes, DEFAULT_RULES } from '../lib/attendance.mjs';
 import { readFileSync } from 'node:fs';
 
 const ev = (type, date, id) => ({ id: id ?? `${type}${date}`, type, date });
@@ -32,6 +32,31 @@ test('tardies older than the window do not pair with new ones', () => {
 });
 test('rolling resetsOn is when the oldest counting event expires', () => {
   assert.equal(summarize([ev('call_off', '2026-12-01')], DEFAULT_RULES, T).resetsOn, '2027-03-01');
+});
+test('Other uses its selected whole number of strikes independently of the rules', () => {
+  for (const otherStrikes of [0, 1, 2, 3]) {
+    const events = [{ ...ev('other', '2026-12-01'), otherStrikes }];
+    const summary = summarize(events, { ...DEFAULT_RULES, callOff: 8, noShow: 9 }, T);
+    assert.equal(summary.strikes, otherStrikes);
+    assert.equal(summary.events[0].strikes, otherStrikes);
+    assert.equal(summary.events[0].counts, true);
+    assert.equal(isOtherStrikes(otherStrikes), true);
+  }
+  for (const invalid of [-1, 4, 1.5, '2', null, undefined]) {
+    assert.equal(isOtherStrikes(invalid), false);
+  }
+});
+test('Other expires normally and a zero-strike event does not move the rolling reset date', () => {
+  const events = [
+    { ...ev('other', '2026-09-09'), otherStrikes: 3 },
+    { ...ev('other', '2026-11-30'), otherStrikes: 0 },
+    { ...ev('other', '2026-12-01'), otherStrikes: 2 },
+    ev('call_off', '2026-12-02'),
+  ];
+  const summary = summarize(events, DEFAULT_RULES, T);
+  assert.equal(summary.strikes, 3);
+  assert.equal(summary.historyCount, 1);
+  assert.equal(summary.resetsOn, '2027-03-01');
 });
 test('cycle mode: fixed 90 day periods from the start date', () => {
   const rules = normalizeRules({ mode: 'cycle', cycleStart: '2026-10-01' });
