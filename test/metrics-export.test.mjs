@@ -94,3 +94,63 @@ test('a move Reset day logs the run; Unschedule does not', async () => {
   assert.equal(runs.length, 1);
   assert.deepEqual([runs[0].runDate, runs[0].movementType, runs[0].driverName, runs[0].sourceOpportunityId], ['2026-10-08', 'container_drop', 'Dee', 'opp-9']);
 });
+
+test('contract job rows carry projectConfiguredAt, timesFirstLockedAt and scheduleSavedAt (null when unknown)', async () => {
+  const times = { reportDate: '2026-10-22', reportTime: '08:00', reportEndDate: '2026-10-22', reportEndTime: '17:00' };
+  const c = await saveState(sql, 'job', { jobId: 'job-ct', action: 'create', jobType: 'contract', expectedVersion: 0, requestId: rid() });
+  await saveState(sql, 'job', { jobId: 'job-ct2', action: 'create', jobType: 'contract', expectedVersion: 0, requestId: rid() });
+  await saveState(sql, 'job', { jobId: 'job-hr', action: 'create', jobType: 'hourly', expectedVersion: 0, requestId: rid() });
+  const find = async id => (await buildExport(sql)).jobs.find(j => j.jobId === id);
+  let row = await find('job-ct');
+  assert.equal(row.projectConfiguredAt, null); assert.equal(row.timesFirstLockedAt, null); assert.equal(row.scheduleSavedAt, null);
+  const d = await saveState(sql, 'job', { jobId: 'job-ct', action: 'update_details', crewSize: 4, expectedVersion: c.record.version, requestId: rid() });
+  const l = await saveState(sql, 'job', { jobId: 'job-ct', action: 'save_times', ...times, expectedVersion: d.record.version, requestId: rid() });
+  // Lock first, schedule after. A schedule with no enabled phase does not count.
+  await sql`insert into project_schedules (job_id, data) values ('job-ct', ${JSON.stringify({ start: '2026-10-22', phases: [{ name: 'Demo', on: false }] })}::jsonb)`;
+  row = await find('job-ct');
+  assert.equal(row.timesFirstLockedAt, l.record.timesFirstLockedAt);
+  assert.match(row.projectConfiguredAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(row.scheduleSavedAt, null);
+  await sql`update project_schedules set data = ${JSON.stringify({ start: '2026-10-22', phases: [{ name: 'Demo', on: true }] })}::jsonb, updated_at = '2026-10-23T01:02:03Z' where job_id = 'job-ct'`;
+  row = await find('job-ct');
+  assert.equal(row.scheduleSavedAt, '2026-10-23T01:02:03.000Z');
+  assert.equal((await find('job-ct2')).scheduleSavedAt, null);
+  const hourly = await find('job-hr');
+  for (const k of ['projectConfiguredAt', 'timesFirstLockedAt', 'scheduleSavedAt']) assert.equal(k in hourly, false);
+});
+
+test('crew assignment on a contract job waits for a saved Project Schedule (DB path); a no-jobType GHL contract job still exports the stamps', async () => {
+  const c = await saveState(sql, 'job', { jobId: 'job-gate', action: 'create', jobType: 'contract', expectedVersion: 0, requestId: rid() });
+  const d = await saveState(sql, 'job', { jobId: 'job-gate', action: 'update_details', crewSize: 2, expectedVersion: c.record.version, requestId: rid() });
+  const crewChanges = [{ name: 'Ana (sample)', phone: '+15555550101' }];
+  await assert.rejects(saveState(sql, 'job', { jobId: 'job-gate', action: 'assign', crewChanges, expectedVersion: d.record.version, requestId: rid() }), /Save the Project Schedule/);
+  // A client-forged flag is ignored: only the project_schedules row counts.
+  await assert.rejects(saveState(sql, 'job', { jobId: 'job-gate', action: 'assign', crewChanges, scheduleReady: true, expectedVersion: d.record.version, requestId: rid() }), /Save the Project Schedule/);
+  await sql`insert into project_schedules (job_id, data) values ('job-gate', ${JSON.stringify({ start: '2026-10-22', phases: [{ name: 'Demo', on: true }] })}::jsonb)`;
+  const a = await saveState(sql, 'job', { jobId: 'job-gate', action: 'assign', crewChanges, expectedVersion: d.record.version, requestId: rid() });
+  assert.equal(a.record.crew.length, 1);
+  // GHL-context contract job (no jobType stored) still gets the lifecycle fields.
+  const g = await saveState(sql, 'job', { jobId: 'job-ghl', action: 'create', expectedVersion: 0, requestId: rid() }, { contract: true });
+  await saveState(sql, 'job', { jobId: 'job-ghl', action: 'update_details', crewSize: 2, expectedVersion: g.record.version, requestId: rid() }, { contract: true });
+  const row = (await buildExport(sql)).jobs.find(j => j.jobId === 'job-ghl');
+  assert.match(row.projectConfiguredAt, /^\d{4}-/); assert.equal(row.timesFirstLockedAt, null); assert.equal(row.scheduleSavedAt, null);
+});
+
+test('export is additive: top-level keys and old hourly job fields are unchanged; contract rows add only the three stamps', async () => {
+  const out = await buildExport(sql);
+  assert.deepEqual(Object.keys(out), ['version', 'serverTime', 'timeZone', 'jobs', 'moves', 'moveRuns', 'jobDays', 'bookings', 'eodSheets', 'rosters', 'manualWorkers', 'hiddenWorkers', 'temperatures', 'health']);
+  assert.equal(out.version, 1);
+  const hourly = out.jobs.find(j => j.jobId === 'job-kpi');
+  assert.ok(hourly, 'hourly job from the first test exists');
+  for (const k of ['jobId', 'active', 'version', 'updatedAt']) assert.ok(k in hourly, k);
+  const contract = out.jobs.find(j => j.jobId === 'job-ct');
+  const stamps = ['projectConfiguredAt', 'timesFirstLockedAt', 'scheduleSavedAt'];
+  for (const k of ['jobId', 'active', 'version', 'updatedAt', ...stamps]) assert.ok(k in contract, k);
+  for (const k of stamps) assert.equal(k in hourly, false, `hourly row must not carry ${k}`);
+});
+
+test('hourly crew assignment is not gated by a Project Schedule (DB path)', async () => {
+  const c = await saveState(sql, 'job', { jobId: 'job-hr-assign', action: 'create', jobType: 'hourly', expectedVersion: 0, requestId: rid() });
+  const a = await saveState(sql, 'job', { jobId: 'job-hr-assign', action: 'assign', crewChanges: [{ name: 'Ana (sample)', phone: '+15555550101' }], expectedVersion: c.record.version, requestId: rid() });
+  assert.equal(a.record.crew.length, 1);
+});

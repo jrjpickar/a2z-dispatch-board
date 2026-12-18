@@ -1828,7 +1828,6 @@
   .at-note-form { display: flex; gap: 8px; align-items: flex-start; padding-top: 4px; }
   .at-note-form textarea { flex: 1; min-height: 40px; }
   .at-history td { background: rgba(127,127,127,.07); }
-  #atOtherField[hidden] { display: none; }
   .at-history ul { list-style: none; margin: 0; padding: 4px 0; }
   .at-history li { display: flex; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
   .at-history li.old { opacity: .55; }
@@ -2535,8 +2534,7 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
         <summary><b>Manual override</b>: add an event by hand (call offs, or anything the Time Clock missed)</summary>
         <div class="jc-rate-grid">
           <label>Employee<select id="atWorker"><option value="">Pick an employee</option></select></label>
-          <label>What happened<select id="atType"><option value="tardy">Tardy</option><option value="call_off">Call off</option><option value="no_show">No-show</option><option value="other">Other</option></select></label>
-          <label id="atOtherField" hidden>Other strikes<select id="atOtherStrikes"></select></label>
+          <label>What happened<select id="atType"><option value="tardy">Tardy</option><option value="call_off">Call off</option><option value="no_show">No-show</option></select></label>
           <label>Date<input type="date" id="atDate"></label>
           <label>Note (optional)<input type="text" id="atNote" maxlength="300"></label>
         </div>
@@ -4761,6 +4759,8 @@ function renderJobsTable(allJobs) {
       ? `<span class="crew-chip empty-slot" title="Reopen this job to assign crew">job closed, reopen to assign</span>`
       : !timesLocked
       ? `<span class="crew-chip empty-slot" title="Save and lock report/end time before assigning crew">save &amp; lock times first</span>`
+      : (!isHourlyJob(j) && psSchedulesLoaded && !psScheduleSaved(jobId))
+      ? `<span class="crew-chip empty-slot" title="Contract crew can be assigned once the Project Schedule is saved">save the Project Schedule first</span>`
       : (assignableWorkers.length
         // The picker's worker list is built only when it is opened (buildCrewPanel).
         // Building it for every row on every refresh was most of the board's lag.
@@ -6604,14 +6604,6 @@ async function saveJobTimes(jobId, reportDate, reportTime, endDate, endTime, sav
       showToast('Configure this project and save its details before locking times.', true);
       openEditJobSheet(jobId); return;
     }
-    if (!getSharedState(job)?.timesFirstLockedAt) {
-      await loadProjectSchedules();
-      const schedule = psSchedules[jobId]?.input;
-      if (!schedule?.start || !schedule.phases?.some(p => p.on !== false)) {
-        showToast('Save a Project Schedule with a start date and at least one phase before locking the first times.', true);
-        openProjectSchedule(jobId); return;
-      }
-    }
   }
   const start = parseJobDateTime(reportDate, reportTime), end = parseJobDateTime(endDate, endTime);
   if (start && end && end <= start) { showToast(nightWork ? 'End has to be after the start.' : 'End time must be after the start. Working overnight? Tick Night.', true); return; }
@@ -6620,10 +6612,11 @@ async function saveJobTimes(jobId, reportDate, reportTime, endDate, endTime, sav
   const previous = job ? { reportDate: getReportDate(job) || '', reportTime: getReportTime(job) || '', reportEndDate: getReportEndDate(job) || '', reportEndTime: getReportEndTime(job) || '', nightWork: !!getNightWork(job) } : null;
   const changed = previous && (previous.reportDate !== (reportDate || '') || previous.reportTime !== (reportTime || '') || previous.reportEndDate !== (endDate || '') || previous.reportEndTime !== (endTime || '') || previous.nightWork !== !!nightWork);
   const hadCrew = job && getCrew(job).some(w => w && w.name);
+  const firstContractLock = !!(job && !isHourlyJob(job) && !getSharedState(job)?.timesFirstLockedAt);
   try {
     await commitState(CONFIG.SHARED_STATE_SYNC_URL, { action: 'save_times', jobId, reportDate, reportTime, reportEndDate: endDate, reportEndTime: endTime, nightWork });
     delete window.jobTimesLocked[jobId];
-    render(); showToast('Report and end times saved.');
+    render(); showToast(firstContractLock && !psScheduleSaved(jobId) ? 'Times locked. Next: save the Project Schedule, then assign crew.' : 'Report and end times saved.');
     if (changed && hadCrew && previous.reportDate) offerNewTimesText(jobId, previous, { reportDate, reportTime, reportEndDate: endDate, reportEndTime: endTime });
   } catch (error) { showToast(error.message, true); }
   finally { saveBtn.disabled = false; saveBtn.textContent = original; }
@@ -10610,6 +10603,8 @@ const PS_DEFAULT_SAFETY = [
 const PS_COLORS = ['#4f87b7', '#e8622c', '#3e9b6e', '#c9a227', '#c2527e', '#7a6bb5', '#2f8f9d', '#8a6d3b'];
 const PS_DRAFT_PREFIX = 'psDraft:';
 let psSchedules = {};        // jobId -> saved record from the server
+// Mirrors the server rule: a schedule counts once it has a start date and at least one enabled phase.
+const psScheduleSaved = jobId => { const i = (psSchedules[jobId] || {}).input; return !!(i && i.start && Array.isArray(i.phases) && i.phases.some(p => p && p.on !== false)); };
 let psSchedulesLoaded = false;
 let psState = null;          // the sheet being edited: { jobId, version, input }
 let psUid = 0;
@@ -12100,9 +12095,7 @@ async function loadSeniorTools() {
 let atData = null, atOpen = new Set(), atSandboxOn = false;
 const atDrafts = {}; // unsent note text per employee survives a redraw
 const AT_FIELDS = { tardiesForFirstStrike: 'atTardiesFirst', strikesPerExtraTardy: 'atTardyExtra', callOff: 'atCallOff', noShow: 'atNoShow', limit: 'atLimit', windowDays: 'atWindow', mode: 'atMode', cycleStart: 'atCycleStart', autoEnabled: 'atAuto', graceMinutes: 'atGrace', noShowAfterMinutes: 'atNoShowAfter' };
-const AT_LABEL = { tardy: 'Tardy', call_off: 'Call off', no_show: 'No-show', other: 'Other' };
-const atStrikeOptions = selected => '<option value="" disabled' + (selected == null ? ' selected' : '') + '>Pick strikes</option>'
-  + [0, 1, 2, 3].map(n => `<option value="${n}"${n === selected ? ' selected' : ''}>${n} strike${n === 1 ? '' : 's'}</option>`).join('');
+const AT_LABEL = { tardy: 'Tardy', call_off: 'Call off', no_show: 'No-show' };
 async function atApi(body) {
   const res = await fetchWithTimeout('/api/attendance', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { Accept: 'application/json' } }, 25000);
   const data = await res.json().catch(() => ({}));
@@ -12156,10 +12149,8 @@ function renderAttendance() {
     if (!open) return main;
     const items = e.events.map(ev => {
       const src = ev.source === 'auto' ? '<span class="at-src">Auto</span>' : '<span class="at-src manual">Manual</span>';
-      const changed = ev.originalType && ev.originalType !== ev.type ? `<small>(was ${AT_LABEL[ev.originalType]})</small>` : '';
-      const tools = ev.counts && !atSandboxOn
-        ? `<select class="at-type" data-id="${sessionEsc(ev.id)}" data-type="${ev.type}" aria-label="Change type">${Object.entries(AT_LABEL).map(([k, l]) => `<option value="${k}"${k === ev.type ? ' selected' : ''}>${l}</option>`).join('')}</select>`
-          + `<select class="at-other-strikes" aria-label="Other strikes"${ev.type === 'other' ? '' : ' hidden'}>${atStrikeOptions(ev.otherStrikes)}</select>` : '';
+      const changed = ev.originalType ? `<small>(was ${AT_LABEL[ev.originalType]})</small>` : '';
+      const tools = ev.counts && !atSandboxOn ? `<select class="at-type" data-id="${sessionEsc(ev.id)}" aria-label="Change type">${Object.entries(AT_LABEL).map(([k, l]) => `<option value="${k}"${k === ev.type ? ' selected' : ''}>${l}</option>`).join('')}</select>` : '';
       return `<li class="${ev.counts ? '' : 'old'}"><b>${AT_LABEL[ev.type]}</b> ${changed}${src}<span>${atDay(ev.date)}</span><span>${ev.counts ? `+${ev.strikes} strike${ev.strikes === 1 ? '' : 's'}` : 'before the reset (history)'}</span>`
         + `<span class="at-detail">${sessionEsc([ev.detail, ev.jobName, ev.note].filter(Boolean).join(' · '))}</span>${tools}`
         + `${!atSandboxOn ? `<button type="button" class="job-stage-btn cancel at-void" data-id="${sessionEsc(ev.id)}">Excuse</button>` : ''}</li>`;
@@ -12217,26 +12208,9 @@ document.getElementById('atRunAuto').addEventListener('click', async e => {
   try { const d = await atApi({ action: 'run_auto' }); atData = { ...atData, rules: d.rules, employees: d.employees, lastCheck: d.lastCheck }; renderAttendance(); showToast(d.auto?.skipped ? 'Automatic tracking is off.' : d.auto?.added ? `Logged ${d.auto.added} new.` : 'Checked. Nothing new.'); }
   catch (err) { showToast(err.message, true); } finally { btn.disabled = false; }
 });
-const atOtherInput = document.getElementById('atOtherStrikes');
-atOtherInput.innerHTML = atStrikeOptions(null);
-document.getElementById('atType').addEventListener('change', e => {
-  document.getElementById('atOtherField').hidden = e.target.value !== 'other';
-  atOtherInput.value = '';
-});
 document.getElementById('atList').addEventListener('change', async e => {
-  if (!e.target.matches('.at-type, .at-other-strikes')) return;
-  const row = e.target.closest('li');
-  const typeInput = row.querySelector('.at-type'), strikeInput = row.querySelector('.at-other-strikes');
-  const type = typeInput.value;
-  strikeInput.hidden = type !== 'other';
-  if (e.target === typeInput && (type === 'other' || type === typeInput.dataset.type)) return;
-  const change = { action: 'change_type', id: typeInput.dataset.id, type };
-  if (type === 'other') {
-    if (strikeInput.value === '') return;
-    change.otherStrikes = Number(strikeInput.value);
-  }
-  typeInput.disabled = strikeInput.disabled = true;
-  try { const d = await atApi(change); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Changed.'); }
+  const sel = e.target.closest('.at-type'); if (!sel) return;
+  try { const d = await atApi({ action: 'change_type', id: sel.dataset.id, type: sel.value }); atData = { ...atData, rules: d.rules, employees: d.employees }; renderAttendance(); showToast('Changed.'); }
   catch (err) { showToast(err.message, true); renderAttendance(); }
 });
 document.getElementById('atSearch').addEventListener('input', renderAttendance);
@@ -12253,14 +12227,10 @@ document.getElementById('atAdd').addEventListener('click', async e => {
   const btn = e.currentTarget, who = document.getElementById('atWorker').value;
   if (!who) { showToast('Pick an employee.', true); return; }
   if (atSandboxOn) { showToast('Close the Sandbox to log real events.', true); return; }
-  const type = document.getElementById('atType').value;
-  if (type === 'other' && atOtherInput.value === '') { showToast('Pick 0 to 3 strikes for Other.', true); atOtherInput.focus(); return; }
   btn.disabled = true;
   try {
-    const event = { action: 'add_event', worker: JSON.parse(who), type, date: document.getElementById('atDate').value, note: document.getElementById('atNote').value };
-    if (type === 'other') event.otherStrikes = Number(atOtherInput.value);
-    const d = await atApi(event);
-    atData = { ...atData, rules: d.rules, employees: d.employees }; document.getElementById('atNote').value = ''; atOtherInput.value = ''; renderAttendance(); showToast('Logged.');
+    const d = await atApi({ action: 'add_event', worker: JSON.parse(who), type: document.getElementById('atType').value, date: document.getElementById('atDate').value, note: document.getElementById('atNote').value });
+    atData = { ...atData, rules: d.rules, employees: d.employees }; document.getElementById('atNote').value = ''; renderAttendance(); showToast('Logged.');
   } catch (err) { showToast(err.message, true); } finally { btn.disabled = false; }
 });
 document.getElementById('atList').addEventListener('input', e => { const t = e.target.closest('.at-note-text'); if (t) atDrafts[t.dataset.key] = t.value; });
