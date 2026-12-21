@@ -38,6 +38,11 @@ function line(row, draft = false) {
     tons: numeric(row.tons, 100), dumpFee, paymentMethod,
     receiptIds: Array.isArray(row.receiptIds) ? [...new Set(row.receiptIds.filter(id => typeof id === 'string' && receiptId.test(id)))].slice(0, 20) : []
   };
+  // A trip dispatch never scheduled, logged by hand. Only set when true, so other rows keep their content hash.
+  if (row.unscheduled === true) {
+    out.unscheduled = true;
+    if (!draft && !out.address) throw new StateError('Enter the address for each unscheduled trip.');
+  }
   // Drafts keep the typed text (so the form refills exactly) and whether the stop was marked complete.
   if (draft) return { ...out, tons: typeof row.tons === 'string' ? row.tons.slice(0, 20) : '', dumpFee: typeof row.dumpFee === 'string' ? row.dumpFee.slice(0, 20) : '', completed: row.completed === true };
   return out;
@@ -113,12 +118,18 @@ export async function handleDriverWorksheet(request, dependencies) {
     if (!day) throw new StateError('This worksheet is older than ' + worksheetEditDays + ' days and can no longer be changed.', 409);
     const [record, shifts] = await Promise.all([dependencies.loadDay(identity, day), dependencies.dayShifts(identity, day)]);
     const summary = summarizeDay(shifts);
-    if (!summary.shifts.length) throw new StateError('Driver shift not found.', 404);
+    // Unscheduled trips need no route shift. A saved day can always be saved again (for example, to remove the trip).
+    const scheduled = summary.shifts.length > 0;
+    const isUnscheduled = row => row?.unscheduled === true;
+    if (!scheduled && !(upload ? body.unscheduled === '1'
+      : Array.isArray(body.rows) && (body.rows.some(isUnscheduled) || (body.action === 'save' && record)))) {
+      throw new StateError('Driver shift not found.', 404);
+    }
     if (record?.worksheet_id && record.worksheet_id !== body.worksheetId) {
       throw new StateError('This day\'s worksheet was changed on another device. Refresh to load it.', 409);
     }
     const first = summary.shifts[0];
-    const common = { worksheetId: body.worksheetId, day, shiftId: first.id, routeId: first.routeId,
+    const common = { worksheetId: body.worksheetId, day, shiftId: first?.id || null, routeId: first?.routeId || null,
       opportunityId: summary.shifts.find(shift => shift.opportunityId)?.opportunityId || null, date: day, driverName: identity.name };
 
     if (upload) {
@@ -141,7 +152,8 @@ export async function handleDriverWorksheet(request, dependencies) {
       return json({ ok: true, savedAt: saved?.saved_at || new Date().toISOString() });
     }
 
-    if (!summary.ready) throw new StateError('Clock out and sign off every route today before sending the worksheet.', 409);
+    if (!scheduled && !body.rows.every(isUnscheduled)) throw new StateError('Clock in to a route first, or log the stop as an unscheduled trip.', 409);
+    if (scheduled && !summary.ready) throw new StateError('Clock out and sign off every route today before sending the worksheet.', 409);
     if (!body.rows.length) throw new StateError('Enter between 1 and 30 worksheet rows.');
     const rows = body.rows.map(row => line(row));
     if (rows.some(row => !row.address && !row.customer && !row.containerType && !row.receiptIds.length)) {
@@ -151,7 +163,8 @@ export async function handleDriverWorksheet(request, dependencies) {
     const contentHash = createHash('sha256').update(JSON.stringify([summary.shifts, rows])).digest('hex');
     const version = record?.sent_hash === contentHash ? record.sent_count : (record?.sent_count || 0) + 1;
     const payload = { ...common, flow: 'driver_worksheet', eventId: eventId('driver-worksheet', identity, day, contentHash),
-      version, edited: version > 1, clockInAt: summary.clockInAt, clockOutAt: summary.clockOutAt, workedMinutes: summary.workedMinutes,
+      version, edited: version > 1, clockInAt: summary.clockInAt, clockOutAt: summary.clockOutAt,
+      workedMinutes: scheduled ? summary.workedMinutes : null, // no route clocked: unknown, not zero
       shifts: summary.shifts.map(({ id, routeId, opportunityId, clockInAt, clockOutAt }) => ({ id, routeId, opportunityId, clockInAt, clockOutAt })),
       routeIds: [...new Set(summary.shifts.map(shift => shift.routeId))], rows };
     await dependencies.deliver(payload);

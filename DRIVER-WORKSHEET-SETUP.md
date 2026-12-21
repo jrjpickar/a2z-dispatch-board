@@ -17,6 +17,14 @@ Route the events by `flow`:
 - Drivers can open and change a worksheet for the last 7 days through the API (`GET /api/driver-worksheet?day=YYYY-MM-DD`); the app shows today. Clock punch times are still corrected by admins in **Time Clock** (audited).
 - API: `GET ?day=` returns the saved day and its shifts; `POST { action: 'save', day, worksheetId, rows }` saves a draft; `POST { day, worksheetId, rows }` sends; `POST ?action=receipt&day=…` uploads a receipt. Older app versions that send `shiftId` instead of `day` still work.
 
+### Unscheduled trips
+
+- **Manually log unscheduled trip** in the Field App adds a row to today's worksheet for a trip dispatch did not schedule. It starts as a drop off. The address is required to send.
+- The row has `unscheduled: true`. Other rows do not have the field.
+- No route clock in is needed when every row is unscheduled. Then `shiftId`, `routeId`, `opportunityId`, `clockInAt`, `clockOutAt` and `workedMinutes` are null, and `shifts` and `routeIds` are empty. Null minutes mean no clock record, not zero hours. Make routes that read these fields must accept null.
+- If the driver also ran a route that day, the trip goes with that day's worksheet, after every route is clocked out and signed.
+- It does not create a route, a board job or a clock punch.
+
 Use `eventId` as the idempotency key in Make. Retries can reach Make again after an ambiguous response. The app sends receipts immediately, so a receipt can arrive before its worksheet or without a final worksheet. A successful response means Make accepted the event. Keep any future Slack posting in Make and post a link to the stored receipt rather than the base64 payload. The existing board driver-log and job-cost receipt scenarios have separate endpoints.
 
 Both events use the route’s GHL opportunity ID as `opportunityId`. It is null when the route has no linked GHL opportunity. In Make, filter on a nonempty `opportunityId` before looking up a job-specific Slack thread.

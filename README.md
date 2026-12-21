@@ -224,4 +224,5 @@ Charts (`lib/dashboard-stats.mjs`, board time zone `BOARD_TIME_ZONE`, default Am
 
 - One worksheet per driver per day, covering every route shift. Autosaves to the server as the driver types; survives reloads and new phones.
 - Send needs every route of the day clocked out and signed. After sending the driver can edit and tap **Send update** (same `worksheetId`, next `version`, `edited: true`). Details: DRIVER-WORKSHEET-SETUP.md.
+- **Manually log unscheduled trip** adds a drop off that is not on the schedule. It works with no route clock in; the row reaches Make with `unscheduled: true`.
 - Local sandbox: `node sandbox/driver-worksheet-server.mjs`, then open http://localhost:8787/driver/ (real worksheet code on PGlite, Make mocked).
