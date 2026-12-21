@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { db, ensureSchema } from './db.mjs';
 import { requireEnabledDriver } from '../../lib/driver-access.mjs';
 import { driverIdentityFromRequest, identityKeys } from '../../lib/driver-token.mjs';
-import { canUseDriverWorksheet, driverRoutePrefix, isDriverRouteShift } from '../../lib/driver-worksheet.mjs';
+import { canUseDriverWorksheet, driverRoutePrefix, isDriverRouteShift, summarizeDay, worksheetDay, worksheetEditDays } from '../../lib/driver-worksheet.mjs';
 import { errorResponse, json, readPayload } from '../../lib/http.mjs';
 import { pacificDay } from '../../lib/field-clock.mjs';
 import { StateError } from '../../lib/state.mjs';
@@ -11,6 +11,8 @@ const maxReceipt = 3.5 * 1024 * 1024;
 const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 const receiptId = /^driver-receipt-[a-f\d]{32}$/;
 const paymentMethods = new Set(['cash', 'check', 'card', 'account', 'other']);
+const asJson = value => typeof value === 'string' ? JSON.parse(value) : value;
+const dayOffset = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
 function numeric(value, max, whole = false) {
@@ -22,20 +24,23 @@ function numeric(value, max, whole = false) {
   return number;
 }
 
-function line(row) {
+function line(row, draft = false) {
   if (!row || !uuid.test(row.id || '')) throw new StateError('Invalid worksheet row.');
   if (row.action && !['drop_off', 'swap', 'pick_up'].includes(row.action)) throw new StateError('Invalid stop type.');
   const dumpFee = numeric(row.dumpFee, 100000);
   const paymentMethod = row.paymentMethod || '';
-  if ((paymentMethod && !paymentMethods.has(paymentMethod)) || (dumpFee > 0 && !paymentMethod)) {
+  if ((paymentMethod && !paymentMethods.has(paymentMethod)) || (!draft && dumpFee > 0 && !paymentMethod)) {
     throw new StateError('Choose a payment method for each dump fee.');
   }
-  return {
+  const out = {
     id: row.id, containerType: text(row.containerType, 50), address: text(row.address, 200),
     customer: text(row.customer, 120), action: row.action || '', checkNumber: text(row.checkNumber, 40),
     tons: numeric(row.tons, 100), dumpFee, paymentMethod,
     receiptIds: Array.isArray(row.receiptIds) ? [...new Set(row.receiptIds.filter(id => typeof id === 'string' && receiptId.test(id)))].slice(0, 20) : []
   };
+  // Drafts keep the typed text (so the form refills exactly) and whether the stop was marked complete.
+  if (draft) return { ...out, tons: typeof row.tons === 'string' ? row.tons.slice(0, 20) : '', dumpFee: typeof row.dumpFee === 'string' ? row.dumpFee.slice(0, 20) : '', completed: row.completed === true };
+  return out;
 }
 
 function receiptFile(bytes) {
@@ -70,46 +75,91 @@ function eventId(flow, identity, ...parts) {
   return flow + '-' + hash.slice(0, 32);
 }
 
+const dayView = (day, today, record, summary) => ({
+  day, today, worksheetId: record?.worksheet_id || null, rows: record?.rows || [], savedAt: record?.saved_at || null,
+  sentAt: record?.sent_at || null, sentVersion: record?.sent_count || 0, sentEventId: record?.sent_event_id || null, ...summary
+});
+
 export async function handleDriverWorksheet(request, dependencies) {
   try {
-    if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, { Allow: 'POST' });
+    if (!['GET', 'POST'].includes(request.method)) return json({ error: 'Method not allowed' }, 405, { Allow: 'GET, POST' });
     const identity = dependencies.identity(request);
     if (!identity) throw new StateError('Sign in again.', 401);
     await dependencies.authorize(identity);
-
+    const today = dependencies.today?.() || pacificDay();
     const url = new URL(request.url);
+
+    if (request.method === 'GET') {
+      const day = worksheetDay(url.searchParams.get('day'), today);
+      if (!day) throw new StateError('Pick a day from the last ' + worksheetEditDays + ' days.');
+      const [record, shifts] = await Promise.all([dependencies.loadDay(identity, day), dependencies.dayShifts(identity, day)]);
+      return json(dayView(day, today, record, summarizeDay(shifts)));
+    }
+
     const upload = url.searchParams.get('action') === 'receipt';
     const body = upload ? Object.fromEntries(url.searchParams) : await readPayload(request);
     if (!uuid.test(body.worksheetId || '')) throw new StateError('Invalid worksheet ID.');
-    if (typeof body.shiftId !== 'string' || !/^shift-[A-Za-z0-9_-]{8,100}$/.test(body.shiftId)) {
-      throw new StateError('Clock in to a route first.');
+
+    // The day comes from the request, or (older app versions) from the shift they name.
+    let dayValue = body.day;
+    if (!dayValue && body.shiftId !== undefined) {
+      if (typeof body.shiftId !== 'string' || !/^shift-[A-Za-z0-9_-]{8,100}$/.test(body.shiftId)) throw new StateError('Clock in to a route first.');
+      const shift = await dependencies.shift(identity, body.shiftId);
+      if (!shift || !isDriverRouteShift(shift.job_id)) throw new StateError('Driver shift not found.', 404);
+      dayValue = pacificDay(shift.clock_in.at);
     }
-    const shift = await dependencies.shift(identity, body.shiftId);
-    if (!shift || !isDriverRouteShift(shift.job_id)) throw new StateError('Driver shift not found.', 404);
-    const start = shift.clock_in.at, end = shift.clock_out?.at;
-    const common = { worksheetId: body.worksheetId, shiftId: shift.id, routeId: shift.job_id.slice(driverRoutePrefix.length),
-      opportunityId: shift.opportunity_id || null, date: pacificDay(start), driverName: identity.name };
-    let payload;
+    if (!dayValue) throw new StateError('Clock in to a route first.');
+    const day = worksheetDay(dayValue, today);
+    if (!day) throw new StateError('This worksheet is older than ' + worksheetEditDays + ' days and can no longer be changed.', 409);
+    const [record, shifts] = await Promise.all([dependencies.loadDay(identity, day), dependencies.dayShifts(identity, day)]);
+    const summary = summarizeDay(shifts);
+    if (!summary.shifts.length) throw new StateError('Driver shift not found.', 404);
+    if (record?.worksheet_id && record.worksheet_id !== body.worksheetId) {
+      throw new StateError('This day\'s worksheet was changed on another device. Refresh to load it.', 409);
+    }
+    const first = summary.shifts[0];
+    const common = { worksheetId: body.worksheetId, day, shiftId: first.id, routeId: first.routeId,
+      opportunityId: summary.shifts.find(shift => shift.opportunityId)?.opportunityId || null, date: day, driverName: identity.name };
+
     if (upload) {
       if (!uuid.test(body.rowId || '')) throw new StateError('Invalid worksheet row.');
       const bytes = await readReceipt(request);
       const [mimeType, fileExtension] = receiptFile(bytes);
       const id = eventId('driver-receipt', identity, body.worksheetId, body.rowId, createHash('sha256').update(bytes).digest('hex'));
-      payload = { ...common, flow: 'driver_receipt', eventId: id, receiptId: id, rowId: body.rowId,
-        fileName: `Driver receipt ${common.date} ${id.slice(-8)}.${fileExtension}`, mimeType, fileExtension, file_base64: bytes.toString('base64') };
-    } else {
-      if (!end || !shift.signed) throw new StateError('Complete clock out and sign off before sending the worksheet.', 409);
-      if (!Array.isArray(body.rows) || !body.rows.length || body.rows.length > 30) throw new StateError('Enter between 1 and 30 worksheet rows.');
-      const rows = body.rows.map(line);
-      if (rows.some(row => !row.address && !row.customer && !row.containerType && !row.receiptIds.length)) {
-        throw new StateError('Enter a container type, address or customer on each row, or attach a receipt.');
-      }
-      const workedMinutes = Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 60000));
-      payload = { ...common, flow: 'driver_worksheet', eventId: eventId('driver-worksheet', identity, shift.id),
-        clockInAt: start, clockOutAt: end, workedMinutes, rows };
+      const payload = { ...common, flow: 'driver_receipt', eventId: id, receiptId: id, rowId: body.rowId,
+        fileName: `Driver receipt ${day} ${id.slice(-8)}.${fileExtension}`, mimeType, fileExtension, file_base64: bytes.toString('base64') };
+      await dependencies.deliver(payload);
+      if (!record) await dependencies.saveDay(identity, day, { worksheet_id: body.worksheetId, rows: [] });
+      return json({ ok: true, eventId: payload.eventId });
     }
+
+    if (!Array.isArray(body.rows) || body.rows.length > 30) throw new StateError('Enter between 1 and 30 worksheet rows.');
+
+    if (body.action === 'save') {
+      const rows = body.rows.map(row => line(row, true));
+      const saved = await dependencies.saveDay(identity, day, { worksheet_id: body.worksheetId, rows });
+      return json({ ok: true, savedAt: saved?.saved_at || new Date().toISOString() });
+    }
+
+    if (!summary.ready) throw new StateError('Clock out and sign off every route today before sending the worksheet.', 409);
+    if (!body.rows.length) throw new StateError('Enter between 1 and 30 worksheet rows.');
+    const rows = body.rows.map(row => line(row));
+    if (rows.some(row => !row.address && !row.customer && !row.containerType && !row.receiptIds.length)) {
+      throw new StateError('Enter a container type, address or customer on each row, or attach a receipt.');
+    }
+    // Same content sends the same event (a retry); an edited worksheet is a new version of the same worksheetId.
+    const contentHash = createHash('sha256').update(JSON.stringify([summary.shifts, rows])).digest('hex');
+    const version = record?.sent_hash === contentHash ? record.sent_count : (record?.sent_count || 0) + 1;
+    const payload = { ...common, flow: 'driver_worksheet', eventId: eventId('driver-worksheet', identity, day, contentHash),
+      version, edited: version > 1, clockInAt: summary.clockInAt, clockOutAt: summary.clockOutAt, workedMinutes: summary.workedMinutes,
+      shifts: summary.shifts.map(({ id, routeId, opportunityId, clockInAt, clockOutAt }) => ({ id, routeId, opportunityId, clockInAt, clockOutAt })),
+      routeIds: [...new Set(summary.shifts.map(shift => shift.routeId))], rows };
     await dependencies.deliver(payload);
-    return json({ ok: true, eventId: payload.eventId });
+    const draftRows = body.rows.map(row => line(row, true));
+    const sentAt = new Date().toISOString();
+    await dependencies.saveDay(identity, day, { worksheet_id: body.worksheetId, rows: draftRows,
+      sent_at: sentAt, sent_hash: contentHash, sent_count: version, sent_event_id: payload.eventId });
+    return json({ ok: true, eventId: payload.eventId, version, sentAt });
   } catch (error) { return errorResponse(error); }
 }
 
@@ -128,16 +178,10 @@ async function deliver(payload) {
   }
 }
 
-export default request => handleDriverWorksheet(request, {
-  identity: driverIdentityFromRequest,
-  async authorize(identity) {
-    const sql = db();
-    await ensureSchema(sql);
-    await requireEnabledDriver(sql, identity);
-    if (!await canUseDriverWorksheet(sql, identity)) throw new StateError('Only drivers can submit a worksheet.', 403);
-  },
+// The database reads and writes, separate so tests can run them on a real (PGlite) database.
+export const sqlDependencies = getSql => ({
   async shift(identity, shiftId) {
-    const sql = db();
+    const sql = getSql();
     const { keys } = await identityKeys(sql, identity);
     const [row] = await sql`select shift.id, shift.job_id, shift.clock_in, shift.clock_out, coalesce(shift.signature, '') <> '' as signed,
         coalesce(nullif(btrim(move.data->>'sourceOpportunityId'), ''), nullif(btrim(move.data->>'opportunityId'), '')) as opportunity_id
@@ -146,5 +190,48 @@ export default request => handleDriverWorksheet(request, {
       where shift.id = ${shiftId} and shift.worker_key = any(${keys})`;
     return row;
   },
+  async dayShifts(identity, day) {
+    const sql = getSql();
+    const { keys } = await identityKeys(sql, identity);
+    const rows = await sql`select shift.id, shift.job_id, shift.clock_in, shift.clock_out, shift.summary, coalesce(shift.signature, '') <> '' as signed,
+        coalesce(nullif(btrim(move.data->>'sourceOpportunityId'), ''), nullif(btrim(move.data->>'opportunityId'), '')) as opportunity_id
+      from field_shifts shift
+      left join logistics_move_state move on move.move_id = substring(shift.job_id from ${driverRoutePrefix.length + 1}::int)
+      where shift.worker_key = any(${keys}) and shift.job_id like ${driverRoutePrefix + '%'}
+        and (shift.clock_in->>'at')::timestamptz >= ${dayOffset(day, -1) + 'T00:00:00Z'}::timestamptz
+        and (shift.clock_in->>'at')::timestamptz < ${dayOffset(day, 2) + 'T00:00:00Z'}::timestamptz`;
+    return rows.map(row => ({ ...row, clock_in: asJson(row.clock_in), clock_out: asJson(row.clock_out), summary: asJson(row.summary) }))
+      .filter(row => pacificDay(row.clock_in.at) === day);
+  },
+  async loadDay(identity, day) {
+    const [row] = await getSql()`select worksheet_id, rows, saved_at, sent_at, sent_hash, sent_count, sent_event_id
+      from driver_worksheet_days where worker_key = ${identity.driverKey} and day = ${day}`;
+    return row ? { ...row, rows: asJson(row.rows) || [] } : null;
+  },
+  async saveDay(identity, day, patch) {
+    const sql = getSql();
+    const [row] = await sql`insert into driver_worksheet_days (worker_key, day, driver_name, worksheet_id, rows, saved_at)
+      values (${identity.driverKey}, ${day}, ${identity.name || ''}, ${patch.worksheet_id}, ${sql.json(patch.rows)}, now())
+      on conflict (worker_key, day) do update set driver_name = excluded.driver_name, worksheet_id = excluded.worksheet_id,
+        rows = case when ${patch.rows.length > 0 || patch.sent_hash !== undefined}::boolean then excluded.rows else driver_worksheet_days.rows end,
+        saved_at = now(),
+        sent_at = coalesce(${patch.sent_at || null}::timestamptz, driver_worksheet_days.sent_at),
+        sent_hash = coalesce(${patch.sent_hash || null}, driver_worksheet_days.sent_hash),
+        sent_count = coalesce(${patch.sent_count ?? null}::int, driver_worksheet_days.sent_count),
+        sent_event_id = coalesce(${patch.sent_event_id || null}, driver_worksheet_days.sent_event_id)
+      returning saved_at`;
+    return row;
+  },
+});
+
+export default request => handleDriverWorksheet(request, {
+  identity: driverIdentityFromRequest,
+  async authorize(identity) {
+    const sql = db();
+    await ensureSchema(sql);
+    await requireEnabledDriver(sql, identity);
+    if (!await canUseDriverWorksheet(sql, identity)) throw new StateError('Only drivers can submit a worksheet.', 403);
+  },
+  ...sqlDependencies(db),
   deliver
 });

@@ -269,6 +269,13 @@ async function createSchema(sql) {
   await sql`create unique index if not exists field_shifts_one_open on field_shifts (worker_key) where clock_out is null`;
   await sql`create index if not exists field_shifts_worker_idx on field_shifts (worker_key, created_at desc)`;
   await sql`create index if not exists field_shifts_created_idx on field_shifts (created_at)`;
+  // Driver worksheet: one saved record per driver per Pacific day (autosaved draft + last send).
+  await sql`create table if not exists driver_worksheet_days (
+    worker_key text not null, day text not null, driver_name text not null default '', worksheet_id text not null,
+    rows jsonb not null default '[]'::jsonb, saved_at timestamptz not null default now(),
+    sent_at timestamptz, sent_hash text, sent_count integer not null default 0, sent_event_id text,
+    primary key (worker_key, day)
+  )`;
   await sql`create table if not exists time_clock_audit (
     request_id text primary key, fingerprint text not null, shift_id text not null,
     actor_id text not null, actor_name text not null, reason text not null, operation text not null,

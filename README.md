@@ -219,3 +219,9 @@ The Admin page is a grid of panels with one shared layout (`dispatch_settings` k
 "Who sees it" is enforced on the server, not just hidden: Problems, Activity log and Send history can be shared read-only with admins (Retry/Acknowledge stay senior only), and limiting Laborers or Field App Access to senior admins also blocks those admin actions (`lib/layout.mjs` `requirePanel`).
 
 Charts (`lib/dashboard-stats.mjs`, board time zone `BOARD_TIME_ZONE`, default America/Los_Angeles): jobs on site per day and crew booked per day (next 14 days), job value by week (last 8 + next 4, by start week), and Make run health (last 14 days). Job value and Make health start as senior only.
+
+## Driver worksheet saves the whole day and stays editable (Dec 21, 2026)
+
+- One worksheet per driver per day, covering every route shift. Autosaves to the server as the driver types; survives reloads and new phones.
+- Send needs every route of the day clocked out and signed. After sending the driver can edit and tap **Send update** (same `worksheetId`, next `version`, `edited: true`). Details: DRIVER-WORKSHEET-SETUP.md.
+- Local sandbox: `node sandbox/driver-worksheet-server.mjs`, then open http://localhost:8787/driver/ (real worksheet code on PGlite, Make mocked).

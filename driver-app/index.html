@@ -692,8 +692,10 @@
 
   const worksheetText = {
     en: {
-      wsTitle: 'Driver worksheet', wsNeedShift: 'Clock in from an assigned route.', wsFinishShift: 'Clock out and sign off before sending the worksheet.',
+      wsTitle: 'Driver worksheet', wsNeedShift: 'Clock in from an assigned route.', wsFinishShift: 'Saved all day. Clock out and sign off every route before sending.',
       wsShiftReady: 'Clocked out. The worksheet is ready to send.', wsPayment: 'Dump fee payment method',
+      wsDay: 'Today · {n}', wsSaving: 'Saving…', wsSaved: 'Saved {n}', wsSaveFail: 'Not saved yet. It will retry.',
+      wsSentAt: 'Sent {n}. You can edit and send it again.', wsResend: 'Send update', wsWorked: 'Worked today: {n}',
       wsCash: 'Cash', wsCard: 'Card', wsAccount: 'On account', wsOther: 'Other', wsPayCheck: 'Check',
       wsRow: 'Stop', wsContainer: 'Container type', wsAddress: 'Address', wsCustomer: 'Customer', wsAction: 'Stop type',
       wsDrop: 'Drop off', wsSwap: 'Swap', wsPick: 'Pick up', wsCheck: 'Check #', wsTons: 'Tons', wsFee: 'Dump fee ($)',
@@ -706,8 +708,10 @@
       wsTooMany: 'This stop already has 20 receipts.'
     },
     es: {
-      wsTitle: 'Registro del conductor', wsNeedShift: 'Marque entrada desde una ruta asignada.', wsFinishShift: 'Marque salida y firme antes de enviar el registro.',
+      wsTitle: 'Registro del conductor', wsNeedShift: 'Marque entrada desde una ruta asignada.', wsFinishShift: 'Se guarda todo el día. Marque salida y firme cada ruta antes de enviar.',
       wsShiftReady: 'Salida registrada. Puede enviar el registro.', wsPayment: 'Método de pago del vertedero',
+      wsDay: 'Hoy · {n}', wsSaving: 'Guardando…', wsSaved: 'Guardado {n}', wsSaveFail: 'Aún no se guardó. Se reintentará.',
+      wsSentAt: 'Enviado {n}. Puede editarlo y enviarlo otra vez.', wsResend: 'Enviar cambios', wsWorked: 'Tiempo trabajado: {n}',
       wsCash: 'Efectivo', wsCard: 'Tarjeta', wsAccount: 'A cuenta', wsOther: 'Otro', wsPayCheck: 'Cheque',
       wsRow: 'Parada', wsContainer: 'Tipo de contenedor', wsAddress: 'Dirección', wsCustomer: 'Cliente', wsAction: 'Tipo de parada',
       wsDrop: 'Entrega', wsSwap: 'Cambio', wsPick: 'Recogida', wsCheck: 'Cheque #', wsTons: 'Toneladas', wsFee: 'Tarifa de vertedero ($)',
@@ -721,23 +725,87 @@
     }
   };
   const worksheet = $('driverWorksheet'), worksheetForm = $('worksheetForm'), worksheetRows = $('worksheetRows');
-  let worksheetId = '', worksheetSession = null, worksheetShiftId = '';
-  const sentWorksheetShifts = new Set();
+  // One worksheet per day (GET/POST /api/driver-worksheet). Every change autosaves to the
+  // server, so the whole day survives a reload or a new phone; after sending it stays
+  // open to edit and send again (Make gets a new version of the same worksheetId).
+  let worksheetId = '', worksheetSession = null;
+  let wsDay = null, wsDayKey = '', wsLoading = false, wsSaveTimer = null, wsSaving = false, wsDirty = false;
   const receiptStatus = count => count ? (count === 1 ? ws('wsUploaded') : ws('wsUploadedMany', count)) : '';
-  function worksheetShift() {
-    const shifts = [clock.open, ...clock.recent].filter(shift => shift?.jobId.startsWith(DRIVER_ROUTE_PREFIX) && !shift.summary?.auto);
-    if (worksheetShiftId) return shifts.find(shift => shift.id === worksheetShiftId);
-    return shifts[0] && !sentWorksheetShifts.has(shifts[0].id) ? shifts[0] : null;
+  const wsTime = iso => new Date(iso).toLocaleTimeString(currentLang === 'es' ? 'es-US' : 'en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+  const routeShiftsToday = () => [clock.open, ...(clock.recent || [])]
+    .filter(shift => shift?.jobId?.startsWith(DRIVER_ROUTE_PREFIX) && !shift.summary?.auto && pacificDayOf(shift.clockIn.at) === pacificDay(0));
+  // Day readiness: the server's view, kept current with the live clock state.
+  function worksheetState() {
+    const shifts = routeShiftsToday();
+    const open = shifts.some(shift => !shift.clockOut);
+    const known = shifts.length || wsDay?.shifts?.length;
+    return { any: !!known, ready: !!known && !open && (shifts.length ? shifts.every(shift => shift.clockOut && shift.signed !== false) : !!wsDay?.ready) };
+  }
+  function pacificDayOf(iso) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)).map(x => [x.type, x.value]));
+    return p.year + '-' + p.month + '-' + p.day;
+  }
+  function worksheetLines(draft) {
+    return [...worksheetRows.children].map(row => {
+      const { id, receiptIds } = row.worksheetRow;
+      const line = { id, receiptIds: [...receiptIds] };
+      row.querySelectorAll('[name]').forEach(field => { line[field.name] = field.value; });
+      if (draft) line.completed = !row.querySelector('[data-completed-stop]').hidden;
+      return line;
+    });
+  }
+  async function loadWorksheetDay(force) {
+    const day = pacificDay(0);
+    const key = day + '|' + routeShiftsToday().map(s => s.id + (s.clockOut ? 'o' : '')).join(',');
+    if (wsLoading || (!force && key === wsDayKey)) return;
+    wsLoading = true;
+    try {
+      const data = await api('/api/driver-worksheet?' + new URLSearchParams({ day }), { method: 'GET', timeoutMs: 20000 });
+      const newDay = !wsDay || wsDay.day !== data.day;
+      wsDay = data; wsDayKey = key;
+      // Fill the form from the saved day the first time (or a new day), never over unsaved typing.
+      if (newDay && !wsDirty) {
+        resetWorksheet(data.worksheetId);
+        if (data.rows.length) { worksheetRows.replaceChildren(); data.rows.forEach(addWorksheetRow); }
+      }
+      // Typed before the saved day loaded: keep the typing, saved under the day's worksheet.
+      else if (newDay && data.worksheetId && data.worksheetId !== worksheetId
+        && ![...worksheetRows.children].some(row => row.worksheetRow.receiptIds.length || row.worksheetRow.file)) worksheetId = data.worksheetId;
+      if (data.sentAt) $('worksheetStatus').textContent = ws('wsSentAt', wsTime(data.sentAt));
+      else if (data.savedAt && !wsDirty) $('worksheetStatus').textContent = ws('wsSaved', wsTime(data.savedAt));
+    } catch (error) {
+      if (error.status === 401) return goToLogin(t('sessionEnded'));
+    } finally { wsLoading = false; updateWorksheetRows(); }
+  }
+  function scheduleWorksheetSave() {
+    wsDirty = true;
+    clearTimeout(wsSaveTimer);
+    wsSaveTimer = setTimeout(saveWorksheetDraft, 1200);
+  }
+  async function saveWorksheetDraft() {
+    if (!wsDirty || !worksheetState().any) return;
+    if (wsSaving) { scheduleWorksheetSave(); return; }
+    wsSaving = true; wsDirty = false;
+    const status = $('worksheetStatus');
+    status.textContent = ws('wsSaving');
+    try {
+      const result = await api('/api/driver-worksheet', { method: 'POST', timeoutMs: 20000,
+        body: JSON.stringify({ action: 'save', day: pacificDay(0), worksheetId, rows: worksheetLines(true) }) });
+      status.textContent = ws('wsSaved', wsTime(result.savedAt));
+    } catch (error) {
+      if (error.status === 401) return goToLogin(t('sessionEnded'));
+      status.textContent = error.status === 409 ? error.message : ws('wsSaveFail');
+      if (error.status !== 409) { wsDirty = true; clearTimeout(wsSaveTimer); wsSaveTimer = setTimeout(saveWorksheetDraft, 15000); }
+    } finally { wsSaving = false; }
   }
   const ws = (key, n) => worksheetText[currentLang][key].replace('{n}', n ?? '');
   function translateWorksheet() {
     worksheet.querySelectorAll('[data-ws-text]').forEach(el => { el.textContent = ws(el.dataset.wsText); });
   }
-  function resetWorksheet() {
+  function resetWorksheet(savedId) {
     worksheetSession = {};
-    worksheetId = crypto.randomUUID();
+    worksheetId = savedId || crypto.randomUUID();
     worksheetForm.reset();
-    worksheetShiftId = '';
     $('worksheetFields').disabled = false;
     $('worksheetStatus').textContent = '';
     $('worksheetDriver').textContent = localStorage.getItem(NAME_KEY) || '';
@@ -745,10 +813,11 @@
     addWorksheetRow();
   }
 
-  function addWorksheetRow() {
+  function addWorksheetRow(saved) {
     if (worksheetRows.children.length >= 30) return;
     const row = document.createElement('fieldset');
-    row.worksheetRow = { id: crypto.randomUUID(), receiptIds: [], file: null, uploading: false };
+    const data = saved && saved.id ? saved : null;
+    row.worksheetRow = { id: data ? data.id : crypto.randomUUID(), receiptIds: data ? [...(data.receiptIds || [])] : [], file: null, uploading: false };
     row.innerHTML = `<legend data-ws-text="wsRow"></legend>
       <p class="worksheet-status" data-completed-stop role="status" hidden></p>
       <button type="button" data-receipt="edit" data-ws-text="wsEdit" hidden></button>
@@ -780,19 +849,24 @@
       <p class="worksheet-status" role="status"></p>`;
     worksheetRows.append(row);
     translateWorksheet();
+    if (data) {
+      row.querySelectorAll('[name]').forEach(field => { if (data[field.name] !== undefined && data[field.name] !== null) field.value = String(data[field.name]); });
+      row.querySelector('[name=paymentMethod]').required = Number(data.dumpFee) > 0;
+      row.querySelector('[role=status]:not([data-completed-stop])').textContent = receiptStatus(row.worksheetRow.receiptIds.length);
+      if (data.completed) completeWorksheetRow(row, true);
+    }
     updateWorksheetRows();
   }
 
   function updateWorksheetRows() {
     const rows = [...worksheetRows.children];
-    let shift = worksheetShift();
-    if (shift && !worksheetShiftId && rows.some(row => row.worksheetRow.file || row.worksheetRow.receiptIds.length)) {
-      worksheetShiftId = shift.id;
-      shift = worksheetShift();
-    }
-    const signedOut = !!shift?.clockOut && !shift.summary?.auto;
-    $('worksheetShift').textContent = !shift ? ws('wsNeedShift') : signedOut ? ws('wsShiftReady') : ws('wsFinishShift');
-    worksheetForm.querySelector('[type=submit]').disabled = !signedOut;
+    const state = worksheetState(), shift = state.any;
+    const signedOut = state.ready;
+    const worked = wsDay?.workedMinutes ? ' · ' + ws('wsWorked', Math.floor(wsDay.workedMinutes / 60) + 'h ' + (wsDay.workedMinutes % 60) + 'm') : '';
+    $('worksheetShift').textContent = ws('wsDay', pacificDay(0)) + ' · ' + (!shift ? ws('wsNeedShift') : signedOut ? ws('wsShiftReady') + worked : ws('wsFinishShift'));
+    const submit = worksheetForm.querySelector('[type=submit]');
+    submit.disabled = !signedOut;
+    submit.textContent = ws(wsDay?.sentAt ? 'wsResend' : 'wsSend');
     $('worksheetAdd').disabled = rows.length >= 30;
     rows.forEach(row => {
       const { file, uploading, receiptIds } = row.worksheetRow;
@@ -834,9 +908,8 @@
     try {
       state.prepared ||= await prepareWorksheetReceipt(state.file);
       if (session !== worksheetSession) return;
-      const shift = worksheetShift();
-      if (!shift) throw new Error(ws('wsNeedShift'));
-      const query = new URLSearchParams({ action: 'receipt', worksheetId, rowId: state.id, shiftId: shift.id });
+      if (!worksheetState().any) throw new Error(ws('wsNeedShift'));
+      const query = new URLSearchParams({ action: 'receipt', worksheetId, rowId: state.id, day: pacificDay(0) });
       const result = await api('/api/driver-worksheet?' + query, {
         method: 'POST', body: state.prepared, headers: { 'Content-Type': state.prepared.type }, timeoutMs: 25000
       });
@@ -844,6 +917,7 @@
       if (!state.receiptIds.includes(result.eventId)) state.receiptIds.push(result.eventId);
       state.file = state.prepared = null;
       status.textContent = receiptStatus(state.receiptIds.length);
+      scheduleWorksheetSave();
     } catch (error) {
       if (session !== worksheetSession) return;
       if (error.status === 401) return goToLogin(t('sessionEnded'));
@@ -854,10 +928,10 @@
     }
   }
 
-  function completeWorksheetRow(row) {
+  function completeWorksheetRow(row, restoring) {
     if (row.worksheetRow.file) return;
     const fields = [...row.querySelectorAll('[name]')];
-    if (fields.some(field => !field.reportValidity())) return;
+    if (!restoring && fields.some(field => !field.reportValidity())) return;
     const labels = ['address', 'customer', 'containerType']
       .map(name => fields.find(field => field.name === name).value.trim()).filter(Boolean);
     if (!labels.length && !row.worksheetRow.receiptIds.length) {
@@ -872,10 +946,10 @@
     summary.hidden = false;
     const edit = row.querySelector('[data-receipt="edit"]');
     edit.hidden = false;
-    edit.focus();
+    if (!restoring) { edit.focus(); scheduleWorksheetSave(); }
   }
 
-  $('worksheetAdd').addEventListener('click', addWorksheetRow);
+  $('worksheetAdd').addEventListener('click', () => { addWorksheetRow(); scheduleWorksheetSave(); });
   worksheetRows.addEventListener('click', event => {
     const button = event.target.closest('[data-receipt]');
     if (!button) return;
@@ -888,13 +962,14 @@
       row.querySelector('[role=status]:not([data-completed-stop])').hidden = false;
       button.hidden = true;
       row.querySelector('[name=containerType]').focus();
-    } else if (action === 'remove') { row.remove(); updateWorksheetRows(); }
+      scheduleWorksheetSave();
+    } else if (action === 'remove') { row.remove(); updateWorksheetRows(); scheduleWorksheetSave(); }
     else if (action === 'retry') sendWorksheetReceipt(row);
     else if (action === 'discard') {
       row.worksheetRow.file = row.worksheetRow.prepared = null;
       row.querySelector('[role=status]:not([data-completed-stop])').textContent = receiptStatus(row.worksheetRow.receiptIds.length);
       updateWorksheetRows();
-    } else if (worksheetShift()) row.querySelector('[data-receipt-input="' + action + '"]').click();
+    } else if (worksheetState().any) row.querySelector('[data-receipt-input="' + action + '"]').click();
   });
   worksheetRows.addEventListener('change', event => {
     const input = event.target;
@@ -908,30 +983,31 @@
   worksheetForm.addEventListener('input', event => {
     const row = event.target.closest('#worksheetRows > fieldset');
     if (row && event.target.name === 'dumpFee') row.querySelector('[name=paymentMethod]').required = Number(event.target.value) > 0;
+    if (row && event.target.name) scheduleWorksheetSave();
   });
+  worksheetForm.addEventListener('change', event => {
+    if (event.target.closest('#worksheetRows > fieldset') && event.target.name) scheduleWorksheetSave();
+  });
+  // Leaving the app: save what is typed right away.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && wsDirty) { clearTimeout(wsSaveTimer); saveWorksheetDraft(); } });
   worksheetForm.addEventListener('submit', async event => {
     event.preventDefault();
     const status = $('worksheetStatus');
-    const shift = worksheetShift();
-    if (!shift?.clockOut || shift.summary?.auto) return;
+    if (!worksheetState().ready) return;
     const rows = [...worksheetRows.children];
     if (rows.some(row => row.worksheetRow.file)) { status.textContent = ws('wsPending'); return; }
     const session = worksheetSession;
-    const body = { worksheetId, shiftId: shift.id };
-    body.rows = rows.map(row => {
-      const { id, receiptIds } = row.worksheetRow;
-      const line = { id, receiptIds };
-      row.querySelectorAll('[name]').forEach(field => { line[field.name] = field.value; });
-      return line;
-    });
+    clearTimeout(wsSaveTimer);
+    const body = { worksheetId, day: pacificDay(0), rows: worksheetLines(true) };
     $('worksheetFields').disabled = true;
     status.textContent = ws('wsSending');
     try {
-      await api('/api/driver-worksheet', { method: 'POST', body: JSON.stringify(body), timeoutMs: 25000 });
+      const result = await api('/api/driver-worksheet', { method: 'POST', body: JSON.stringify(body), timeoutMs: 25000 });
       if (session !== worksheetSession) return;
-      sentWorksheetShifts.add(shift.id);
-      resetWorksheet();
-      status.textContent = ws('wsSent');
+      wsDirty = false;
+      wsDay = { ...(wsDay || {}), sentAt: result.sentAt, sentVersion: result.version };
+      status.textContent = ws('wsSent') + ' ' + ws('wsSentAt', wsTime(result.sentAt));
+      updateWorksheetRows();
     } catch (error) {
       if (session !== worksheetSession) return;
       if (error.status === 401) return goToLogin(t('sessionEnded'));
@@ -947,6 +1023,7 @@
     if (!worksheet.hidden) {
       if (!worksheetId) resetWorksheet();
       updateWorksheetRows();
+      loadWorksheetDay();
     }
     const routes = data.routes || [], jobs = data.jobs || [];
     const today = pacificDay(0);
@@ -1442,8 +1519,7 @@
     worksheet.open = false;
     worksheetSession = null;
     worksheetId = '';
-    worksheetShiftId = '';
-    sentWorksheetShifts.clear();
+    clearTimeout(wsSaveTimer); wsDay = null; wsDayKey = ''; wsDirty = false;
     worksheetRows.replaceChildren();
     reqDraft = { message: '', tools: [], jobId: null };
     clock = { open: null, recent: [] }; sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '', ot: '' }; sumReady = false; clockMsg = null; closeSheet(); syncLiveLocation();
