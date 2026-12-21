@@ -2325,6 +2325,7 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
         </div>
       </div>
       <div id="payrollSection" hidden>
+        <div class="board-view-toggle eod-sub-toggle" role="group" aria-label="Payroll week"><button type="button" id="payrollCurrentBtn" aria-pressed="true">Current week</button><button type="button" id="payrollPreviousBtn" aria-pressed="false">Previous week</button></div>
         <div class="jld-sheet-head"><span id="payrollMeta">Loading...</span><a id="payrollOpen" href="#" target="_blank" rel="noopener" hidden>Open in Google Sheets</a></div>
         <div class="jld-sheet" style="position:static;height:75vh;box-shadow:none;border:1px solid var(--border)"><iframe id="payrollFrame" title="Weekly payroll Google Sheet" referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write"></iframe></div>
       </div>
@@ -8167,25 +8168,34 @@ for (const [id, tab] of [['eodSheetsTabBtn', 'sheets'], ['jobLogTabBtn', 'log'],
     applyEodSubTab(); renderEodDoneView();
   });
 }
-// Weekly payroll: the Google Sheet Make last sent to POST /api/payroll-sheet.
-let payrollState = null, payrollLoading = false;
+// Weekly payroll: both cached sheet links from Make, fetched together.
+let payrollState = null, payrollLoading = false, payrollWeek = 'current';
+for (const [id, week] of [['payrollCurrentBtn', 'current'], ['payrollPreviousBtn', 'previous']]) {
+  document.getElementById(id).addEventListener('click', () => { payrollWeek = week; renderPayrollView(); });
+}
 async function renderPayrollView() {
-  document.getElementById('eodDoneSub').textContent = 'The weekly payroll Google Sheet, updated each week from Make.';
+  document.getElementById('eodDoneSub').textContent = 'Weekly payroll Google Sheets, updated from Make.';
+  document.getElementById('payrollCurrentBtn').setAttribute('aria-pressed', String(payrollWeek === 'current'));
+  document.getElementById('payrollPreviousBtn').setAttribute('aria-pressed', String(payrollWeek === 'previous'));
   const meta = document.getElementById('payrollMeta'), frame = document.getElementById('payrollFrame'), open = document.getElementById('payrollOpen');
   if (!payrollState && !payrollLoading) {
     payrollLoading = true;
+    meta.textContent = 'Loading payroll sheets...';
+    open.hidden = true;
+    frame.removeAttribute('src');
     try {
       const res = await fetchWithTimeout('/api/payroll-sheet', { headers: { Accept: 'application/json' } }, 20000);
       const body = await res.json().catch(() => ({}));
-      payrollState = res.ok && body.ok ? { payroll: body.payroll } : { error: body.error || `Payroll sheet could not load (HTTP ${res.status}).` };
+      payrollState = res.ok && body.ok ? { payroll: body.payroll, previousPayroll: body.previousPayroll } : { error: body.error || `Payroll sheet could not load (HTTP ${res.status}).` };
     } catch { payrollState = { error: 'Payroll sheet took too long to load.' }; }
     payrollLoading = false;
     if (eodSubTab !== 'payroll') return;
   }
-  const p = payrollState?.payroll;
-  if (!p) { meta.textContent = payrollState?.error || 'No payroll sheet yet. Make has not sent one.'; open.hidden = true; frame.removeAttribute('src'); return; }
+  if (payrollLoading) return;
+  const p = payrollWeek === 'previous' ? payrollState?.previousPayroll : payrollState?.payroll;
+  if (!p) { meta.textContent = payrollState?.error || (payrollWeek === 'previous' ? 'No previous-week payroll sheet cached yet.' : 'No payroll sheet yet. Make has not sent one.'); open.hidden = true; frame.removeAttribute('src'); return; }
   const fmt = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }) : '';
-  const week = p.weekRange ? 'Week ' + p.weekRange : p.weekEnding ? 'Week ending ' + fmt(p.weekEnding) : p.weekOf ? 'Week of ' + fmt(p.weekOf) : '';
+  const week = p.weekRange ? 'Week ' + p.weekRange : p.weekEnding ? 'Week ending ' + fmt(p.weekEnding) : p.weekOf || p.weekStart ? 'Week of ' + fmt(p.weekOf || p.weekStart) : '';
   const upd = p.updatedAt ? 'Updated ' + new Date(p.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   meta.textContent = [p.title || 'Weekly payroll', week, upd].filter(Boolean).join(' · ');
   open.href = p.url; open.hidden = false;

@@ -248,5 +248,6 @@ Make sends the payroll Google Sheet link once a week and the board embeds it.
 - URL: `https://<dispatch board site>/api/payroll-sheet`, Method POST, header `x-make-secret` = `JOB_LOG_PUSH_SECRET` (same secret as the job log), body JSON:
   `{ "url": "https://docs.google.com/spreadsheets/d/<id>/edit?gid=0", "weekRange": "11/09-11/14", "title": "A2Z Payroll" }`
 - `url` is required (a `sheetId` works instead). `weekRange` (like `11/09-11/14`, shown as is on the board) and `title` are optional labels. `weekOf` / `weekEnding` still work too.
-- Each POST replaces the previous sheet. The board answers `{ "ok": true, "saved": {...} }`.
+- Each POST updates the sheet for that week. The board caches the most recent payroll week and its preceding week, using `weekRange`, `weekOf`, or `weekEnding` to identify the period (the Pacific receipt week is used if no dates are supplied). Send the actual date range, especially when replaying an older sheet. The board answers `{ "ok": true, "saved": {...} }` for a retained sheet, or `saved: null` for a week older than the two cached periods.
+- Use **Current week** and **Previous week** in EOD Done > Weekly payroll. After upgrading, the existing saved link is retained. To populate the previous week immediately, resend that week's sheet with its date range using the existing Make request.
 - Viewers see it through their own Google login, so share the sheet with the dispatch team (view access).
