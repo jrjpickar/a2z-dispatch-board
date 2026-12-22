@@ -158,6 +158,7 @@
   .setup-card h2 { margin: 0 0 4px; font-size: 16px; }
   .setup-card p { margin: 0 0 12px; font-size: 13px; color: var(--ink-soft); }
   .clock { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+  .route-card .clock { margin-top: 0; padding: 14px 16px; }
   .clock-state { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--ink-soft); }
   .clock-state b { color: var(--ink); font-family: 'IBM Plex Mono', monospace; font-size: 14px; }
   .clock-btn { border: 0; border-radius: 12px; padding: 16px 14px; font-family: 'Oswald', sans-serif; font-size: 21px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; color: #fff; cursor: pointer; }
@@ -176,6 +177,9 @@
   .clock-live.paused { color: #7a5d10; background: var(--gold-tint); }
   .clock-live .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
   .clock-note { font-size: 12.5px; color: var(--grey-dark); }
+  .clock-photo { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--good); font-weight: 600; }
+  .clock-photo img { width: 84px; height: 63px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); flex: none; }
+  .clock-photo button { margin-left: auto; min-height: 44px; }
   .day-head { font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 0.06em; color: var(--grey-dark); margin-bottom: 2px; text-transform: uppercase; }
   .job-card.tomorrow { border-color: var(--gold); }
   .week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0 0 14px; }
@@ -380,6 +384,7 @@
       myWeek: 'My Week', noJobDay: 'No job scheduled', dayOf: 'Day {n} of {t}', nightShift: 'Night shift', jobsCount: '{n} jobs',
       locOn: 'Location on', locNeed: 'Location needed', locOff: 'Location blocked', fixIt: 'Fix it',
       setupT: 'Location is required to clock in', setupB: 'A2Z records where you are when you tap Clock In or Clock Out, and while you are on the clock with the app open. Never off the clock.', setupBtn: 'Turn on location',
+      milNote: "Take a photo of the truck's mileage to clock in.", milTake: 'Photo of mileage', milRetake: 'Retake', milReady: 'Mileage photo ready', milAlt: 'Photo of the truck mileage', milAgain: "Take a new photo of the truck's mileage, then clock in.",
       clockIn: 'Clock In', clockOut: 'Clock Out', locRequired: 'Location required', getting: 'Getting your location...', saving2: 'Saving...',
       notIn: 'Not clocked in yet', onSince: 'On the clock', outAt: 'Clocked out', otherOpen: 'You are clocked in at {a}. Clock out there first.',
       liveOn: 'Sharing your location while on the clock · last sent {t}', livePaused: 'Location paused. Keep the app open while you work.',
@@ -445,6 +450,7 @@
       myWeek: 'Mi Semana', noJobDay: 'Sin trabajo programado', dayOf: 'Día {n} de {t}', nightShift: 'Turno de noche', jobsCount: '{n} trabajos',
       locOn: 'Ubicación activada', locNeed: 'Se necesita ubicación', locOff: 'Ubicación bloqueada', fixIt: 'Arreglar',
       setupT: 'Se requiere ubicación para marcar entrada', setupB: 'A2Z registra dónde estás cuando tocas Marcar Entrada o Marcar Salida, y mientras trabajas con la app abierta. Nunca fuera del horario.', setupBtn: 'Activar ubicación',
+      milNote: 'Toma una foto del millaje del camión para marcar entrada.', milTake: 'Foto del millaje', milRetake: 'Repetir', milReady: 'Foto del millaje lista', milAlt: 'Foto del millaje del camión', milAgain: 'Toma una foto nueva del millaje del camión y marca entrada.',
       clockIn: 'Marcar Entrada', clockOut: 'Marcar Salida', locRequired: 'Se requiere ubicación', getting: 'Buscando tu ubicación...', saving2: 'Guardando...',
       notIn: 'Aún no marcas entrada', onSince: 'Trabajando', outAt: 'Salida marcada', otherOpen: 'Tienes entrada marcada en {a}. Marca salida allí primero.',
       liveOn: 'Compartiendo tu ubicación mientras trabajas · último envío {t}', livePaused: 'Ubicación en pausa. Mantén la app abierta mientras trabajas.',
@@ -1257,6 +1263,39 @@
       + (permState === 'denied' ? '<button type="button" class="link-btn" data-clock="fix">' + escapeHtml(t('fixIt')) + '</button>' : '') + '</div>'
       + (showSetup && permState === 'prompt' ? '<div class="setup-card"><h2>' + escapeHtml(t('setupT')) + '</h2><p>' + escapeHtml(t('setupB')) + '</p><button type="button" class="btn-primary" data-clock="setup">' + escapeHtml(t('setupBtn')) + '</button></div>' : '');
   }
+  // Driver routes need a photo of the truck's mileage before Clock In (POST /api/truck-mileage).
+  // The photo goes up with the same requestId as the clock in. It stays ready through a retry.
+  const ICON_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  const needsMileage = jobId => String(jobId).startsWith(DRIVER_ROUTE_PREFIX);
+  let mileage = null; // { jobId, file, url, sent }
+  function clearMileage() { if (mileage) URL.revokeObjectURL(mileage.url); mileage = null; }
+  // One input outside the route list: the list redraws while the camera is open.
+  let mileageJob = '';
+  const mileageInput = document.createElement('input');
+  mileageInput.type = 'file'; mileageInput.accept = 'image/*'; mileageInput.setAttribute('capture', 'environment');
+  mileageInput.id = 'mileageInput'; mileageInput.hidden = true;
+  document.body.append(mileageInput);
+  function takeMileage(jobId) { if (clockBusy) return; mileageJob = jobId; mileageInput.value = ''; mileageInput.click(); }
+  mileageInput.addEventListener('change', async () => {
+    const file = mileageInput.files[0], jobId = mileageJob;
+    if (!file || clockBusy) return;
+    try {
+      const photo = await prepareWorksheetReceipt(file);
+      if (!lastData || clockBusy || mileageJob !== jobId) return; // signed out or moved on meanwhile
+      clearMileage();
+      mileage = { jobId, file: photo, url: URL.createObjectURL(photo), sent: false };
+      clockInReq = { jobId, id: createRequestId() }; // a new photo is a new clock in request
+      clockMsg = null;
+    } catch (error) { clockMsg = { jobId, tone: 'bad', text: error.message }; }
+    redraw();
+  });
+  async function sendMileage(requestId) {
+    if (mileage.sent) return;
+    const query = new URLSearchParams({ requestId, jobId: mileage.jobId });
+    await api('/api/truck-mileage?' + query, { method: 'POST', timeoutMs: 45000, body: mileage.file, headers: { 'Content-Type': mileage.file.type } });
+    mileage.sent = true;
+  }
+
   function clockBlock(job) {
     const open = clock.open, mine = open && open.jobId === job.jobId;
     const doneHere = !open && (clock.recent || []).find(s => s.jobId === job.jobId && s.clockOut && s.clockOut.at.slice(0, 10) >= pacificDay(-1));
@@ -1271,6 +1310,11 @@
     else if (permState === 'denied') btn = '<button type="button" class="clock-btn locked" data-clock="fix">' + ICON_LOCK + escapeHtml(t('locRequired')) + '</button>';
     else if (open && !mine) btn = '<div class="clock-note">' + escapeHtml(t('forgotOut', { a: open.jobAddress || '' })) + '</div><button type="button" class="clock-btn in" data-clock="in" data-job="' + escapeHtml(job.jobId) + '">' + ICON_PIN + escapeHtml(t('clockIn')) + '</button>';
     else btn = '<button type="button" class="clock-btn ' + (mine ? 'out' : 'in') + '" data-clock="' + (mine ? 'out' : 'in') + '" data-job="' + escapeHtml(job.jobId) + '">' + ICON_PIN + escapeHtml(mine ? t('clockOut') : t('clockIn')) + '</button>';
+    if (!mine && needsMileage(job.jobId) && clockBusy !== job.jobId && permState !== 'denied' && (!open || forgotten)) {
+      if (mileage && mileage.jobId === job.jobId) btn = '<div class="clock-photo"><img src="' + mileage.url + '" alt="' + escapeHtml(t('milAlt')) + '"><span>' + escapeHtml(t('milReady')) + '</span><button type="button" class="link-btn" data-clock="mileage" data-job="' + escapeHtml(job.jobId) + '">' + escapeHtml(t('milRetake')) + '</button></div>' + btn;
+      else btn = (forgotten ? '<div class="clock-note">' + escapeHtml(t('forgotOut', { a: open.jobAddress || '' })) + '</div>' : '')
+        + '<div class="clock-note">' + escapeHtml(t('milNote')) + '</div><button type="button" class="clock-btn in" data-clock="mileage" data-job="' + escapeHtml(job.jobId) + '">' + ICON_CAM + escapeHtml(t('milTake')) + '</button>';
+    }
     const live = mine ? (document.visibilityState === 'visible' && permState !== 'denied'
       ? '<div class="clock-live"><span class="dot"></span>' + escapeHtml(t('liveOn', { t: fmtTime(open.lastAt || open.clockIn.at) })) + '</div>'
       : '<div class="clock-live paused"><span class="dot"></span>' + escapeHtml(t('livePaused')) + '</div>') : '';
@@ -1286,21 +1330,26 @@
   function redraw() { if (lastData) renderData(lastData); }
 
   async function clockIn(jobId) {
+    const route = needsMileage(jobId);
+    if (route && (!mileage || mileage.jobId !== jobId)) return takeMileage(jobId);
     if (permState === 'denied') { clockMsg = { jobId, tone: 'bad', text: t('errBlocked') }; redraw(); return openFix(); }
     clockBusy = jobId; clockMsg = null; redraw();
     try {
       const location = await getPosition();
       if (clockInReq.jobId !== jobId) clockInReq = { jobId, id: createRequestId() };
+      if (route) await sendMileage(clockInReq.id);
       const res = await api('/api/field-clock', { method: 'POST', timeoutMs: 30000, body: JSON.stringify({ op: 'clockIn', jobId, requestId: clockInReq.id, location, lang: currentLang }) });
-      clockInReq = { jobId: '', id: '' };
+      clockInReq = { jobId: '', id: '' }; clearMileage();
       clock = { open: res.open, recent: res.recent || [] };
       lastPingAt = Date.now(); lastSent = location;
       const r = res.clockIn || (res.open && res.open.clockIn) || {};
       clockMsg = { jobId, tone: r.status === 'away' ? 'warn' : 'ok', text: t('inOk', { t: fmtTime(r.at || new Date().toISOString()), r: resultText(r) }) };
     } catch (error) {
       if (error.status === 401) return goToLogin(t('sessionEnded'));
-      if (error.status) clockInReq = { jobId: '', id: '' }; // the server answered: a new tap is a new request
-      clockMsg = { jobId, tone: 'bad', text: error.code === 1 ? t('errBlocked') : error.code ? t('errNoFix') : error.message };
+      const newPhoto = error.apiCode === 'mileage_photo_required';
+      if (newPhoto) clearMileage();
+      if (error.status && !route) clockInReq = { jobId: '', id: '' }; // the server answered: a new tap is a new request (a route keeps the one its photo has)
+      clockMsg = { jobId, tone: 'bad', text: newPhoto ? t('milAgain') : error.code === 1 ? t('errBlocked') : error.code ? t('errNoFix') : error.message };
       if (error.code === 1) openFix();
       if (error.status === 409) await loadClock();
     } finally { clockBusy = ''; redraw(); syncLiveLocation(); }
@@ -1460,6 +1509,7 @@
     const what = b.dataset.clock;
     if (what === 'fix') return openFix();
     if (what === 'setup') { getPosition().then(() => { redraw(); syncLiveLocation(); }, e => { if (e.code === 1) openFix(); redraw(); }); return; }
+    if (what === 'mileage') return takeMileage(b.dataset.job);
     if (what === 'in') return clockIn(b.dataset.job);
     if (what === 'out') return clockOut(b.dataset.job);
   });
@@ -1564,6 +1614,7 @@
     clearTimeout(wsSaveTimer); wsDay = null; wsDayKey = ''; wsDirty = false;
     worksheetRows.replaceChildren();
     reqDraft = { message: '', tools: [], jobId: null };
+    clearMileage(); clockInReq = { jobId: '', id: '' };
     clock = { open: null, recent: [] }; sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '', ot: '' }; sumReady = false; clockMsg = null; closeSheet(); syncLiveLocation();
     topbarWho.hidden = true;
     homeView.hidden = true; loginView.hidden = false;

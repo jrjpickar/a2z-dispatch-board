@@ -14,6 +14,7 @@ import { clockRules, pacificDay } from '../../lib/field-clock.mjs';
 import { editClock, clockRevision } from '../../lib/time-clock-admin.mjs';
 
 import { loadDriverDays } from '../../lib/time-clock-routes.mjs';
+import { isDriverRouteShift } from '../../lib/driver-worksheet.mjs';
 import { workerClockState } from '../../lib/field-clock-state.mjs';
 import { identityKeys } from '../../lib/driver-token.mjs';
 
@@ -54,10 +55,13 @@ export default async function handler(request, context) {
     const today = pacificDay();
     const dayRows = rows.map(r => ({ ...r, clock_in: asJson(r.clock_in), clock_out: asJson(r.clock_out), last_loc: asJson(r.last_loc), trail: asJson(r.trail) || [], summary: asJson(r.summary) }))
       .filter(r => pacificDay(r.clock_in.at) === day || (!r.clock_out && day === today));
+    const routeIds = dayRows.filter(r => isDriverRouteShift(r.job_id)).map(r => r.id);
+    const photos = new Map(routeIds.length ? (await sql`select shift_id, uploaded_at, archived_at from truck_mileage_photos where shift_id = any(${routeIds})`).map(p => [p.shift_id, { at: p.uploaded_at, archived: !!p.archived_at }]) : []);
     const shifts = dayRows.map(r => ({
         id: r.id, revision: clockRevision(r), workerKey: r.worker_key, jobId: r.job_id, jobAddress: r.job_address, clientName: r.client_name,
         workerName: r.worker_name, workerPhone: r.worker_phone,
         clockIn: loc(r.clock_in), clockOut: loc(r.clock_out), last: loc(r.last_loc || r.clock_in),
+        ...(isDriverRouteShift(r.job_id) ? { mileagePhoto: photos.get(r.id) || null } : {}), // routes only
         trail: r.trail.filter(p => Number.isFinite(p.lat)).map(p => ({ at: p.at, lat: p.lat, lng: p.lng, status: p.status })),
         summary: r.summary ? { work: r.summary.work || '', notes: r.summary.notes || '', lang: r.summary.lang || '',
           breaksCertified: typeof r.summary.breaksCertified === 'boolean' ? r.summary.breaksCertified : null, breaksNote: r.summary.breaksNote || '',

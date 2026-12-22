@@ -276,6 +276,12 @@ async function createSchema(sql) {
     sent_at timestamptz, sent_hash text, sent_count integer not null default 0, sent_event_id text,
     primary key (worker_key, day)
   )`;
+  // Truck mileage photo for a route clock in (lib/truck-mileage.mjs). The file is in Netlify Blobs.
+  await sql`create table if not exists truck_mileage_photos (
+    shift_id text primary key, worker_key text not null, worker_name text not null default '', job_id text not null,
+    mime_type text not null, size_bytes integer not null, uploaded_at timestamptz not null default now(), archived_at timestamptz
+  )`;
+  await sql`create index if not exists truck_mileage_photos_uploaded_idx on truck_mileage_photos (uploaded_at desc)`;
   await sql`create table if not exists time_clock_audit (
     request_id text primary key, fingerprint text not null, shift_id text not null,
     actor_id text not null, actor_name text not null, reason text not null, operation text not null,

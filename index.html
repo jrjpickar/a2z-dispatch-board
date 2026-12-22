@@ -840,6 +840,19 @@
   .tc-sumbox .note { color: var(--orange-dark); }
   .tc-sig-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
   .tc-sig img { display: block; height: 44px; width: auto; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
+  .tc-odo img { display: block; width: 96px; height: 72px; object-fit: cover; border: 1px solid var(--border); border-radius: 6px; }
+  .tc-photos { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); overflow: auto; }
+  .tc-photos::backdrop { background: rgba(10,11,12,.55); }
+  .tc-photos .tc-map-head { position: sticky; top: 0; background: var(--card); z-index: 1; }
+  .tc-photo-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 0; }
+  .tc-photo-tools input { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; }
+  .tc-photo-tools input[type=search] { flex: 1; min-width: 200px; }
+  .tc-photo-tools .eod-day-btn[aria-pressed=true], .tc-photo-tools .eod-day-btn[aria-pressed=true]:hover { background: var(--orange); border-color: var(--orange); color: #fff !important; }
+  .tc-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; padding: 14px 16px; }
+  .tc-photo-grid a { color: inherit; text-decoration: none; font-size: 12.5px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .tc-photo-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--bg); }
+  .tc-photo-grid a > div { padding: 8px 10px; display: grid; gap: 2px; }
+  .tc-photo-foot { padding: 0 16px 16px; font-size: 13px; }
   .tc-detail { font-size: 12px; color: var(--ink-soft); margin-top: 4px; }
   .tc-map-btn { background: none; border: 0; padding: 0; color: var(--orange-dark); font-weight: 600; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .tc-trail { display: flex; gap: 3px; margin-top: 5px; }
@@ -862,7 +875,8 @@
   .tc-punch { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
   .tc-punch.in { background: #2f8f4e; } .tc-punch.out { background: #1c1d1f; }
   .tc-map-name { background: var(--card); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font: 600 11px 'Inter', sans-serif; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
-  .tc-routes { margin-top: 6px; gap: 8px; }
+  .tc-sumbox + .tc-sumbox { margin-top: 6px; }
+  .tc-routes { gap: 8px; }
   .tc-route ol { margin: 4px 0 0; padding-left: 22px; display: grid; gap: 4px; }
   @keyframes tcpulse { 0% { box-shadow: 0 0 0 0 rgba(47,116,192,.55); } 100% { box-shadow: 0 0 0 16px rgba(47,116,192,0); } }
   @media (prefers-reduced-motion: reduce) { .tc-live-dot { animation: none; } }
@@ -2356,6 +2370,7 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
           <input type="date" id="tcDate" aria-label="Day">
           <button type="button" class="btn-ghost eod-day-btn" id="tcNext" aria-label="Next day">&rsaquo;</button>
           <button type="button" class="btn-ghost eod-day-btn" id="tcToday">Today</button>
+          <button type="button" class="btn-ghost eod-day-btn" id="tcPhotosBtn">Mileage photos</button>
           <button type="button" class="btn-ghost eod-day-btn" id="tcExpandAll">Expand all</button>
           <button type="button" class="btn-ghost eod-day-btn" id="tcRefresh">Refresh</button>
         </div>
@@ -2363,6 +2378,17 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
       <p id="tcFetchStatus" role="status"></p>
       <div class="eod-done-stats tc-stats" id="tcStats"></div>
       <div id="tcJobs"><div class="job-log-msg">Loading...</div></div>
+      <dialog class="tc-photos" id="tcPhotos" aria-labelledby="tcPhotosTitle">
+        <div class="tc-map-head"><div><h3 id="tcPhotosTitle">Truck mileage photos</h3><p class="tc-detail">Taken by drivers at clock in. Photos move to Archived after 10 days and are never deleted.</p></div><button type="button" class="tc-map-close" id="tcPhotosClose">Close</button></div>
+        <div class="tc-photo-tools">
+          <button type="button" class="btn-ghost eod-day-btn" data-tc-photos="recent" aria-pressed="true">Last 10 days</button>
+          <button type="button" class="btn-ghost eod-day-btn" data-tc-photos="archived" aria-pressed="false">Archived</button>
+          <input type="search" id="tcPhotosSearch" placeholder="Search driver, address or client" aria-label="Search mileage photos">
+          <input type="date" id="tcPhotosDay" aria-label="Day the photo was taken">
+        </div>
+        <div class="tc-photo-grid" id="tcPhotosGrid"></div>
+        <div class="tc-photo-foot"><span id="tcPhotosMsg" role="status"></span> <button type="button" class="btn-ghost eod-day-btn" id="tcPhotosMore" hidden>Load more</button></div>
+      </dialog>
     </div>
   </div>
 </div>
@@ -7805,6 +7831,35 @@ function tcSignOff(s) {
   const ot = m.overtime ? `<div><span class="k">Overtime</span><span class="tc-chip flag"><i></i>Over 8 hrs</span> Authorized by ${escapeAttr(m.overtimeAuthorizedBy || 'not entered')}</div>` : '';
   return `${ot}<div><span class="k">Breaks</span>${breaks}</div><div><span class="k">Location consent</span>${m.locationConsent ? 'Yes' : '<span class="eod-muted">No</span>'}</div><div class="tc-sig-row"><span class="k">Signed</span>${sig}</div>`;
 }
+// The truck's mileage at clock in (driver routes only: the server sends mileagePhoto just for those).
+const tcPhotoUrl = id => '/api/truck-mileage?photo=' + encodeURIComponent(id);
+function tcMileage(s) {
+  if (s.mileagePhoto === undefined) return '';
+  const p = s.mileagePhoto;
+  return `<div class="tc-sumbox"><div class="tc-sig-row"><span class="k">Truck mileage</span>${p ? `<a class="tc-odo" href="${tcPhotoUrl(s.id)}" target="_blank" rel="noopener" title="Open the photo"><img src="${tcPhotoUrl(s.id)}" alt="Truck mileage photo from ${escapeAttr(s.workerName)}" loading="lazy"></a><span class="eod-muted">Taken ${escapeAttr(tcFmt(p.at))}${p.archived ? ' · Archived' : ''}</span>` : '<span class="eod-muted">No mileage photo</span>'}</div></div>`;
+}
+// Mileage photos window: every photo, recent or archived, newest first.
+const tcPhotos = { view: 'recent', next: null, seq: 0, timer: null };
+async function tcLoadPhotos(more) {
+  const seq = ++tcPhotos.seq, $ = id => document.getElementById(id), grid = $('tcPhotosGrid'), msg = $('tcPhotosMsg');
+  if (!more) { grid.innerHTML = ''; tcPhotos.next = null; }
+  $('tcPhotosMore').hidden = true; msg.textContent = 'Loading...';
+  try {
+    const query = new URLSearchParams({ view: tcPhotos.view, q: $('tcPhotosSearch').value, day: $('tcPhotosDay').value, offset: more ? tcPhotos.next || 0 : 0 });
+    const res = await fetchWithTimeout('/api/truck-mileage?' + query, {}, 20000);
+    const body = await res.json().catch(() => ({}));
+    if (seq !== tcPhotos.seq) return;
+    if (!res.ok) throw new Error(body.error || 'HTTP ' + res.status);
+    grid.insertAdjacentHTML('beforeend', body.photos.map(p => `<a href="${tcPhotoUrl(p.id)}" target="_blank" rel="noopener"><img src="${tcPhotoUrl(p.id)}" alt="Truck mileage photo from ${escapeAttr(p.driverName)}" loading="lazy"><div><b>${escapeAttr(p.driverName || 'Driver')}</b><span>${escapeAttr(new Date(p.at).toLocaleString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span><span class="eod-muted">${p.clockedIn ? escapeAttr([p.clientName, p.jobAddress].filter(Boolean).join(' · ')) : 'Did not finish clocking in'}</span></div></a>`).join(''));
+    tcPhotos.next = body.next;
+    $('tcPhotosMore').hidden = body.next === null;
+    msg.textContent = grid.children.length ? '' : $('tcPhotosSearch').value || $('tcPhotosDay').value ? 'No photos match.' : tcPhotos.view === 'archived' ? 'No archived photos yet.' : 'No photos in the last 10 days.';
+  } catch (error) {
+    if (seq !== tcPhotos.seq) return;
+    msg.textContent = "Couldn't load the photos: " + error.message;
+    $('tcPhotosMore').hidden = !more;
+  }
+}
 // Driver's day: Logistics routes with their stops, then what the driver logged on the worksheet.
 // Shown once per job row, under the driver's last shift there.
 const TC_STOP = { pickup: 'Pickup', delivery: 'Delivery', dropoff: 'Drop off', stop: 'Stop', drop_off: 'Drop off', pick_up: 'Pick up', swap: 'Swap' };
@@ -7912,7 +7967,8 @@ function renderTimeClockView() {
       const routes = list[i + 1]?.workerKey === s.workerKey ? '' : tcRoutes(s);
       const hours = s.clockOut ? `${tcHours(s.clockIn.at, s.clockOut.at)} h` : `<span class="tc-chip live"><i></i>${tcHm(Date.now() - Date.parse(s.clockIn.at))}</span>`;
       const outCell = s.clockOut ? escapeAttr(tcFmt(s.clockOut.at)) + (s.clockOut.auto ? '<div><span class="tc-chip flag"><i></i>Never clocked out</span></div>' : '') : tcPastEnd(s, g.job) ? '<span class="tc-chip flag"><i></i>No clock out</span>' : '<span class="eod-muted">On the clock</span>';
-      const sum = s.summary || routes ? `<tr class="tc-sum"><td colspan="7">${s.summary ? `<div class="tc-sumbox"><div><span class="k">Work done</span>${escapeAttr(s.summary.work)}${s.summary.lang === 'es' ? ' <span class="eod-muted">(Spanish)</span>' : ''}</div>${s.summary.notes ? `<div class="note"><span class="k">For dispatch</span>${escapeAttr(s.summary.notes)}</div>` : ''}${tcSignOff(s)}</div>` : ''}${routes}</td></tr>` : '';
+      const mileage = tcMileage(s);
+      const sum = s.summary || routes || mileage ? `<tr class="tc-sum"><td colspan="7">${s.summary ? `<div class="tc-sumbox"><div><span class="k">Work done</span>${escapeAttr(s.summary.work)}${s.summary.lang === 'es' ? ' <span class="eod-muted">(Spanish)</span>' : ''}</div>${s.summary.notes ? `<div class="note"><span class="k">For dispatch</span>${escapeAttr(s.summary.notes)}</div>` : ''}${tcSignOff(s)}</div>` : ''}${mileage}${routes}</td></tr>` : '';
       return `<tr${sum ? ' class="tc-has-sum"' : ''}><td><b>${escapeAttr(s.workerName)}</b>${clockAdminButtons(s)}${pacificDayOf(s.clockIn.at) !== day ? `<div class="eod-muted">since ${escapeAttr(new Date(s.clockIn.at).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }))}</div>` : ''}</td>
         <td class="mono">${escapeAttr(tcFmt(s.clockIn.at))}</td><td class="mono">${outCell}</td><td class="mono">${hours}</td>
         <td>${tcLocCell(s, 'in')}</td><td>${tcLiveCell(s)}</td><td>${tcLocCell(s, 'out')}</td></tr>${sum}`;
@@ -8022,6 +8078,16 @@ document.getElementById('tcPrev').addEventListener('click', () => tcGo(eodShiftD
 document.getElementById('tcNext').addEventListener('click', () => tcGo(eodShiftDay(document.getElementById('tcDate').value || localIsoDate(), 1)));
 document.getElementById('tcToday').addEventListener('click', () => tcGo(localIsoDate()));
 document.getElementById('tcRefresh').addEventListener('click', () => loadTimeClock());
+document.getElementById('tcPhotosBtn').addEventListener('click', () => { document.getElementById('tcPhotos').showModal(); tcLoadPhotos(); });
+document.getElementById('tcPhotosClose').addEventListener('click', () => document.getElementById('tcPhotos').close());
+document.getElementById('tcPhotosMore').addEventListener('click', () => tcLoadPhotos(true));
+document.getElementById('tcPhotosDay').addEventListener('change', () => tcLoadPhotos());
+document.getElementById('tcPhotosSearch').addEventListener('input', () => { clearTimeout(tcPhotos.timer); tcPhotos.timer = setTimeout(tcLoadPhotos, 300); });
+document.querySelectorAll('[data-tc-photos]').forEach(b => b.addEventListener('click', () => {
+  tcPhotos.view = b.dataset.tcPhotos;
+  document.querySelectorAll('[data-tc-photos]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  tcLoadPhotos();
+}));
 document.getElementById('tcExpandAll').addEventListener('click', () => {
   const boxes = [...document.querySelectorAll('#tcJobs [data-tc-job]')];
   const open = !boxes.every(d => d.open);

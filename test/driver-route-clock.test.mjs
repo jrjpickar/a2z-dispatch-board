@@ -39,6 +39,8 @@ test('a roster driver can clock in on an assigned route and clock out with labor
   assert.equal((await call(clockIn)).status, 403, 'Field App access alone does not grant driver privileges');
   await sql`insert into dispatch_roster_cache (kind, data) values ('drivers', ${sql.json({ drivers: [{ name: 'Sample Driver', phone }] })})`;
   assert.equal((await call({ ...clockIn, jobId: 'driver-route:route-2' })).status, 403, 'same name cannot override a different assigned phone');
+  assert.equal((await call(clockIn)).body.code, 'mileage_photo_required', 'a mileage photo comes first (test/truck-mileage.test.mjs)');
+  await sql`insert into truck_mileage_photos (shift_id, worker_key, job_id, mime_type, size_bytes) values (${'shift-' + clockIn.requestId}, ${key}, ${clockIn.jobId}, 'image/jpeg', 1)`;
   assert.equal((await call(clockIn)).body.open.jobId, clockIn.jobId);
   const signed = { op: 'clockOut', requestId: 'test-clock-out', work: 'Picked up a container',
     breaks: 'certified', locationConsent: true, signature: 'data:image/png;base64,' + 'iVBORw0KGgo'.padEnd(800, 'A') };

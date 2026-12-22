@@ -11,6 +11,8 @@ import { ensureSchema } from '../netlify/functions/db.mjs';
 import { handleDriverWorksheet, sqlDependencies } from '../netlify/functions/driver-worksheet.mjs';
 import { workerClockState } from '../lib/field-clock-state.mjs';
 import { pacificDay } from '../lib/field-clock.mjs';
+import { errorResponse } from '../lib/http.mjs';
+import { listMileagePhotos, readMileagePhoto, requireMileagePhoto, saveMileagePhoto } from '../lib/truck-mileage.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const root = new URL('../', import.meta.url);
@@ -25,6 +27,11 @@ function adapter(engine) {
 const sql = adapter(new PGlite());
 await ensureSchema(sql);
 
+// Mileage photos: the real save and clock in check, with Netlify Blobs kept in memory.
+const memoryStore = () => { const files = new Map(); return {
+  async set(key, blob) { files.set(key, await blob.arrayBuffer()); }, async get(key) { return files.get(key) || null; },
+  async getMetadata(key) { return files.has(key) ? { metadata: {} } : null; }, async delete(key) { files.delete(key); } }; };
+const photoStores = { active: memoryStore(), archive: memoryStore() };
 const makeLog = [];
 const deps = { identity: () => identity, authorize: async () => {}, deliver: async payload => { makeLog.unshift({ at: new Date().toISOString(), ...payload, file_base64: payload.file_base64 ? `(${payload.file_base64.length} base64 chars)` : undefined }); }, ...sqlDependencies(() => sql) };
 
@@ -46,7 +53,7 @@ const shiftRow = (id, route, inAt, outAt) => sql`insert into field_shifts (id, w
   ${sql.json({ at: inAt, status: 'onsite' })}, ${outAt ? sql.json({ at: outAt, status: 'onsite' }) : null}, ${outAt ? 'c2lnbmVk' : null},
   ${outAt ? sql.json({ work: 'Sandbox', at: outAt, locationConsent: true }) : null})`;
 async function seed() {
-  await sql`delete from field_shifts`; await sql`delete from driver_worksheet_days`; makeLog.length = 0;
+  await sql`delete from field_shifts`; await sql`delete from driver_worksheet_days`; await sql`delete from truck_mileage_photos`; makeLog.length = 0;
   await shiftRow('shift-sbx-route1-' + randomUUID().slice(0, 8), 'sbx-route-1', at(0.9), at(0.6));
   await shiftRow('shift-sbx-route2-' + randomUUID().slice(0, 8), 'sbx-route-2', at(0.4), null);
 }
@@ -96,8 +103,26 @@ createServer(async (req, res) => {
     }
     if (url.pathname === '/api/driver-moves') return send(res, 200, { routes: routes(), jobs: [], canLogWorksheet: true, at: new Date().toISOString() });
     if (url.pathname === '/api/field-clock') {
-      if (req.method === 'POST') { const b = JSON.parse(body.toString() || '{}'); if (b.op === 'clockIn' || b.op === 'clockOut') await sandboxOp(b.op); }
+      if (req.method === 'POST') { const b = JSON.parse(body.toString() || '{}');
+        if (b.op === 'clockOut') await sandboxOp(b.op);
+        if (b.op === 'clockIn') {
+          const id = 'shift-' + b.requestId;
+          try { await requireMileagePhoto(sql, { shiftId: id, jobId: b.jobId, keys }); }
+          catch (error) { const refused = errorResponse(error); return send(res, refused.status, await refused.text()); }
+          await shiftRow(id, b.jobId.replace('driver-route:', ''), new Date().toISOString(), null);
+        }
+      }
       return send(res, 200, await workerClockState(sql, keys));
+    }
+    if (url.pathname === '/api/truck-mileage') {
+      let answer;
+      try {
+        const id = url.searchParams.get('photo');
+        if (req.method === 'POST') answer = Response.json(await saveMileagePhoto(sql, photoStores, { requestId: url.searchParams.get('requestId'), jobId: url.searchParams.get('jobId'), bytes: body, keys, workerKey: identity.driverKey, workerName: identity.name }));
+        else if (id) { const photo = await readMileagePhoto(sql, photoStores, id); answer = new Response(photo.data, { headers: { 'content-type': photo.mimeType } }); }
+        else answer = Response.json(await listMileagePhotos(sql, { archived: url.searchParams.get('view') === 'archived', search: url.searchParams.get('q') || '', day: url.searchParams.get('day') || '' }));
+      } catch (error) { answer = errorResponse(error); }
+      return send(res, answer.status, Buffer.from(await answer.arrayBuffer()), answer.headers.get('content-type'));
     }
     if (url.pathname === '/api/field-request') return send(res, 200, { requests: [], tools: [] });
     if (url.pathname === '/api/driver-worksheet') {

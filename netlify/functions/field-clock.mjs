@@ -1,6 +1,7 @@
 // Field app clock in / clock out with location (lib/field-clock.mjs).
 //   GET  /api/field-clock                     the signed-in worker's open shift and today's shifts
 //   POST /api/field-clock { op: "clockIn",  jobId, requestId, location: { lat, lng, acc }, lang }
+//        A driver route also needs a mileage photo first: POST /api/truck-mileage, same requestId.
 //   POST /api/field-clock { op: "clockOut", requestId, location, work, notes, lang }
 //   POST /api/field-clock { op: "ping", location }   live location while on the clock (no Make run)
 // Uses the field app's sign-in token (Authorization: Bearer), like driver-stop-action.
@@ -14,6 +15,7 @@ import { jobRecord, moveRecord } from '../../lib/store.mjs';
 import { StateError } from '../../lib/state.mjs';
 import { requireEnabledDriver } from '../../lib/driver-access.mjs';
 import { canUseDriverWorksheet, driverRoutePrefix, isDriverRouteShift, routeClockJob } from '../../lib/driver-worksheet.mjs';
+import { requireMileagePhoto } from '../../lib/truck-mileage.mjs';
 import { sendClockRun, autoClose } from '../../lib/clock-runs.mjs';
 import { AUTO_CLOSE_MS, clockRules, cleanReading, judge, jobPin, cachedPin, jobIsToday, cleanSummary, cleanSignature, clockPayload, resolveJobAddress, shiftView, pacificDay, hoursBetween, PING_MIN_MS, TRAIL_MAX } from '../../lib/field-clock.mjs';
 
@@ -93,6 +95,7 @@ export default async function handler(request, context) {
       }
       if (!jobIsToday(job)) throw new StateError("This job isn't scheduled for today. Check with dispatch.", 409);
       let reading; try { reading = cleanReading(body.location, rules); } catch (e) { fail(e); }
+      if (routeShift) await requireMileagePhoto(sql, { shiftId, jobId, keys });
       if (open) await autoClose(sql, open, context); // only reached for a forgotten one (checked above)
       // A second open shift can exist from before one person's phone and name sign ins were joined: close any that is also forgotten.
       for (const extra of olderOpen) if (Date.now() - Date.parse(asJson(extra.clock_in).at) >= AUTO_CLOSE_MS) await autoClose(sql, extra, context);

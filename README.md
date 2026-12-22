@@ -220,6 +220,14 @@ The Admin page is a grid of panels with one shared layout (`dispatch_settings` k
 
 Charts (`lib/dashboard-stats.mjs`, board time zone `BOARD_TIME_ZONE`, default America/Los_Angeles): jobs on site per day and crew booked per day (next 14 days), job value by week (last 8 + next 4, by start week), and Make run health (last 14 days). Job value and Make health start as senior only.
 
+## Truck mileage photo to clock in (Dec 22, 2026)
+
+- A driver must take a photo of the truck's mileage before **Clock In** shows on a route. The server also refuses a route clock in with no photo, or one over 2 hours old. Crew job clock ins are unchanged.
+- Each route clock in needs its own photo. Files are kept in Netlify Blobs (store `truck-mileage`). After 10 days a nightly function (`truck-mileage-archive`, 10:30 UTC) moves them to the store `truck-mileage-archive`. Nothing is deleted.
+- Board: **Jobs Scheduled > Time Clock** shows the photo on the driver's shift. **Mileage photos** lists all of them: Last 10 days or Archived, with search and a day filter.
+- No new environment variables. The table `truck_mileage_photos` is created on the first request after deploy.
+- Test: `test/truck-mileage.test.mjs`, `test/truck-mileage-smoke.cjs` (browser). The local sandbox below includes it.
+
 ## Driver worksheet saves the whole day and stays editable (Dec 21, 2026)
 
 - One worksheet per driver per day, covering every route shift. Autosaves to the server as the driver types; survives reloads and new phones.

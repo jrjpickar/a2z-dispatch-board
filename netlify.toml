@@ -191,6 +191,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/truck-mileage"
+  to = "/.netlify/functions/truck-mileage"
+  status = 200
+
+[[redirects]]
   from = "/api/field-clock"
   to = "/.netlify/functions/field-clock"
   status = 200
