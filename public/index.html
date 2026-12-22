@@ -862,6 +862,8 @@
   .tc-punch { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
   .tc-punch.in { background: #2f8f4e; } .tc-punch.out { background: #1c1d1f; }
   .tc-map-name { background: var(--card); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font: 600 11px 'Inter', sans-serif; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .tc-routes { margin-top: 6px; gap: 8px; }
+  .tc-route ol { margin: 4px 0 0; padding-left: 22px; display: grid; gap: 4px; }
   @keyframes tcpulse { 0% { box-shadow: 0 0 0 0 rgba(47,116,192,.55); } 100% { box-shadow: 0 0 0 16px rgba(47,116,192,0); } }
   @media (prefers-reduced-motion: reduce) { .tc-live-dot { animation: none; } }
   @media (max-width: 760px) { .eod-done-stats.tc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tc-map-scrim { padding: 0; } .tc-map-card { height: 100%; border-radius: 0; } }
@@ -7803,6 +7805,23 @@ function tcSignOff(s) {
   const ot = m.overtime ? `<div><span class="k">Overtime</span><span class="tc-chip flag"><i></i>Over 8 hrs</span> Authorized by ${escapeAttr(m.overtimeAuthorizedBy || 'not entered')}</div>` : '';
   return `${ot}<div><span class="k">Breaks</span>${breaks}</div><div><span class="k">Location consent</span>${m.locationConsent ? 'Yes' : '<span class="eod-muted">No</span>'}</div><div class="tc-sig-row"><span class="k">Signed</span>${sig}</div>`;
 }
+// Driver's day: Logistics routes with their stops, then what the driver logged on the worksheet.
+// Shown once per job row, under the driver's last shift there.
+const TC_STOP = { pickup: 'Pickup', delivery: 'Delivery', dropoff: 'Drop off', stop: 'Stop', drop_off: 'Drop off', pick_up: 'Pick up', swap: 'Swap' };
+function tcRoutes(s) {
+  const d = tcData?.drivers?.[s.workerKey];
+  if (!d) return '';
+  const join = list => list.filter(Boolean).map(escapeAttr).join(' · ');
+  const time = t => /^\d{1,2}:\d{2}/.test(t || '') ? eodTime12(t) : t;
+  const routes = d.routes.map(r => {
+    const done = r.stops.filter(x => x.completedAt).length;
+    const stops = r.stops.map(x => `<li><b>${escapeAttr(TC_STOP[x.type] || 'Stop')}</b> ${escapeAttr(x.address)}${x.completedAt ? ` <span class="tc-chip onsite"><i></i>Done ${escapeAttr(pacificDayOf(x.completedAt) !== tcData.day ? new Date(x.completedAt).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }) + ', ' : '')}${escapeAttr(tcFmt(x.completedAt))}</span>` : ` <span class="eod-muted">${join(['Not marked done', x.scheduledDate && x.scheduledDate !== tcData.day ? x.scheduledDate : '', time(x.scheduledTime)])}</span>`}</li>`).join('');
+    return `<div class="tc-route"><div><b>${join([r.clientName, r.equipment || r.movementType, r.assetName]) || 'Route'}</b> <span class="eod-muted">${join([time(r.scheduledTime), String(r.status).replace(/_/g, ' '), `${done} of ${r.stops.length} stops done`])}</span>${r.clocked ? ' <span class="tc-chip"><i></i>Clocked in on this route</span>' : ''}</div>${stops ? `<ol>${stops}</ol>` : ''}</div>`;
+  }).join('');
+  const w = d.worksheet;
+  const sheet = w ? `<div class="tc-route"><div><b>Driver worksheet</b> <span class="eod-muted">${w.sentAt ? 'Sent ' + escapeAttr(tcFmt(w.sentAt)) : 'Draft, not sent'}</span></div><ol>${w.rows.map(x => `<li><b>${escapeAttr(TC_STOP[x.action] || 'Stop')}</b> ${join([x.address, x.customer, x.containerType, x.tons !== '' && x.tons != null ? x.tons + ' tons' : '', x.checkNumber ? 'Check ' + x.checkNumber : '', x.receipts ? x.receipts + ' receipt' + (x.receipts === 1 ? '' : 's') : ''])}${x.unscheduled ? ' <span class="tc-chip near"><i></i>Unscheduled</span>' : ''}${x.completed ? ' <span class="tc-chip onsite"><i></i>Done</span>' : ''}</li>`).join('')}</ol></div>` : '';
+  return `<div class="tc-sumbox tc-routes"><div><span class="k">Routes (${d.routes.length})</span>${d.routes.length ? '' : '<span class="eod-muted">None assigned in Logistics for this day</span>'}</div>${routes}${sheet}</div>`;
+}
 function tcStale(s) { return !s.clockOut && Date.now() - Date.parse(s.last?.at || s.clockIn.at) > TC_STALE_MS; }
 function tcLiveCell(s) {
   if (s.clockOut) return '<span class="eod-muted">Off the clock</span>';
@@ -7884,16 +7903,17 @@ function renderTimeClockView() {
   const countEl = document.getElementById('jobSearchCount');
   if (countEl) countEl.textContent = words.length ? `${groups.length} of ${all.length}` : '';
   if (!groups.length) { document.getElementById('tcJobs').innerHTML = `<div class="completed-wrap completed-empty">${all.length ? 'Nothing matches.' : 'No crews scheduled and no clock ins on this day.'}</div>`; return; }
-  document.getElementById('tcJobs').innerHTML = groups.map(g => {
+  document.getElementById('tcJobs').innerHTML = (tcData.routesError ? '<div class="job-log-msg" role="status">Driver routes could not be loaded. Clock times below are correct. Press Refresh to try again.</div>' : '') + groups.map(g => {
     const live = g.shifts.filter(s => !s.clockOut).length, done = g.shifts.filter(s => s.clockOut).length;
     const missing = g.crew.filter(n => !g.shifts.some(s => s.workerName.toLowerCase() === n.toLowerCase()));
     const flagged = g.shifts.filter(s => tcFlag(s, g.job)).length;
     const time = g.job && getReportTime(g.job) ? eodTime12(getReportTime(g.job)) + (getReportEndTime(g.job) ? ' - ' + eodTime12(getReportEndTime(g.job)) : '') : '';
-    const rows = g.shifts.slice().sort((a, b) => a.workerName.localeCompare(b.workerName) || a.clockIn.at.localeCompare(b.clockIn.at)).map(s => {
+    const rows = g.shifts.slice().sort((a, b) => a.workerName.localeCompare(b.workerName) || a.clockIn.at.localeCompare(b.clockIn.at)).map((s, i, list) => {
+      const routes = list[i + 1]?.workerKey === s.workerKey ? '' : tcRoutes(s);
       const hours = s.clockOut ? `${tcHours(s.clockIn.at, s.clockOut.at)} h` : `<span class="tc-chip live"><i></i>${tcHm(Date.now() - Date.parse(s.clockIn.at))}</span>`;
       const outCell = s.clockOut ? escapeAttr(tcFmt(s.clockOut.at)) + (s.clockOut.auto ? '<div><span class="tc-chip flag"><i></i>Never clocked out</span></div>' : '') : tcPastEnd(s, g.job) ? '<span class="tc-chip flag"><i></i>No clock out</span>' : '<span class="eod-muted">On the clock</span>';
-      const sum = s.summary ? `<tr class="tc-sum"><td colspan="7"><div class="tc-sumbox"><div><span class="k">Work done</span>${escapeAttr(s.summary.work)}${s.summary.lang === 'es' ? ' <span class="eod-muted">(Spanish)</span>' : ''}</div>${s.summary.notes ? `<div class="note"><span class="k">For dispatch</span>${escapeAttr(s.summary.notes)}</div>` : ''}${tcSignOff(s)}</div></td></tr>` : '';
-      return `<tr${s.summary ? ' class="tc-has-sum"' : ''}><td><b>${escapeAttr(s.workerName)}</b>${clockAdminButtons(s)}${pacificDayOf(s.clockIn.at) !== day ? `<div class="eod-muted">since ${escapeAttr(new Date(s.clockIn.at).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }))}</div>` : ''}</td>
+      const sum = s.summary || routes ? `<tr class="tc-sum"><td colspan="7">${s.summary ? `<div class="tc-sumbox"><div><span class="k">Work done</span>${escapeAttr(s.summary.work)}${s.summary.lang === 'es' ? ' <span class="eod-muted">(Spanish)</span>' : ''}</div>${s.summary.notes ? `<div class="note"><span class="k">For dispatch</span>${escapeAttr(s.summary.notes)}</div>` : ''}${tcSignOff(s)}</div>` : ''}${routes}</td></tr>` : '';
+      return `<tr${sum ? ' class="tc-has-sum"' : ''}><td><b>${escapeAttr(s.workerName)}</b>${clockAdminButtons(s)}${pacificDayOf(s.clockIn.at) !== day ? `<div class="eod-muted">since ${escapeAttr(new Date(s.clockIn.at).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }))}</div>` : ''}</td>
         <td class="mono">${escapeAttr(tcFmt(s.clockIn.at))}</td><td class="mono">${outCell}</td><td class="mono">${hours}</td>
         <td>${tcLocCell(s, 'in')}</td><td>${tcLiveCell(s)}</td><td>${tcLocCell(s, 'out')}</td></tr>${sum}`;
     }).join('') + missing.map(n => `<tr><td><b>${escapeAttr(n)}</b></td><td class="mono">-</td><td class="mono">-</td><td class="mono">-</td><td colspan="3"><span class="tc-chip"><i></i>Not clocked in</span></td></tr>`).join('');

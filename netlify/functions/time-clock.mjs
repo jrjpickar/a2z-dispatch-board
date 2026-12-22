@@ -4,6 +4,7 @@
 // Every field app shift clocked in on that Pacific day, plus anyone still on the
 // clock from an earlier day, with their clock in / live / clock out locations,
 // the location trail for the map, the work summary, and each job's map pin.
+// `drivers` (by workerKey) has each driver's routes and worksheet for the day.
 import { db, ensureSchema } from './db.mjs';
 import { json, errorResponse, readPayload, authorizeWrite } from '../../lib/http.mjs';
 import { requireSession, requireAdmin } from '../../lib/session.mjs';
@@ -12,6 +13,7 @@ import { clockRules, pacificDay } from '../../lib/field-clock.mjs';
 
 import { editClock, clockRevision } from '../../lib/time-clock-admin.mjs';
 
+import { loadDriverDays } from '../../lib/time-clock-routes.mjs';
 import { workerClockState } from '../../lib/field-clock-state.mjs';
 import { identityKeys } from '../../lib/driver-token.mjs';
 
@@ -50,9 +52,9 @@ export default async function handler(request, context) {
       where ((clock_in->>'at')::timestamptz >= ${dayShift(day, -1) + 'T00:00:00Z'} and (clock_in->>'at')::timestamptz < ${dayShift(day, 2) + 'T00:00:00Z'}) or clock_out is null
       order by created_at`;
     const today = pacificDay();
-    const shifts = rows.map(r => ({ ...r, clock_in: asJson(r.clock_in), clock_out: asJson(r.clock_out), last_loc: asJson(r.last_loc), trail: asJson(r.trail) || [], summary: asJson(r.summary) }))
-      .filter(r => pacificDay(r.clock_in.at) === day || (!r.clock_out && day === today))
-      .map(r => ({
+    const dayRows = rows.map(r => ({ ...r, clock_in: asJson(r.clock_in), clock_out: asJson(r.clock_out), last_loc: asJson(r.last_loc), trail: asJson(r.trail) || [], summary: asJson(r.summary) }))
+      .filter(r => pacificDay(r.clock_in.at) === day || (!r.clock_out && day === today));
+    const shifts = dayRows.map(r => ({
         id: r.id, revision: clockRevision(r), workerKey: r.worker_key, jobId: r.job_id, jobAddress: r.job_address, clientName: r.client_name,
         workerName: r.worker_name, workerPhone: r.worker_phone,
         clockIn: loc(r.clock_in), clockOut: loc(r.clock_out), last: loc(r.last_loc || r.clock_in),
@@ -61,9 +63,13 @@ export default async function handler(request, context) {
           breaksCertified: typeof r.summary.breaksCertified === 'boolean' ? r.summary.breaksCertified : null, breaksNote: r.summary.breaksNote || '',
           locationConsent: r.summary.locationConsent === true, overtime: r.summary.overtime === true, overtimeAuthorizedBy: r.summary.overtimeAuthorizedBy || '', signedAt: r.has_signature ? r.summary.at || '' : '', hasSignature: !!r.has_signature, auto: !!r.summary.auto, manual: !!r.summary.manual } : null
       }));
+    // Extra detail only: a problem here must not hide the punches, and must not read as "no routes".
+    let drivers = {}, routesError = false;
+    try { drivers = await loadDriverDays(sql, dayRows, day); }
+    catch (error) { routesError = true; console.error('Time Clock routes failed:', error?.message); }
     const audit = shifts.length ? await sql`select shift_id, actor_name, reason, operation, before_data, after_data, at from time_clock_audit where shift_id = any(${shifts.map(s => s.id)}) order by at desc limit 500` : [];
     const jobIds = [...new Set(shifts.map(s => s.jobId))];
     const pins = jobIds.length ? await sql`select job_id, lat, lng from job_geocode where job_id = any(${jobIds}) and lat is not null` : [];
-    return json({ day, today, rules: clockRules(), pingMinutes: 15, shifts, audit, pins: Object.fromEntries(pins.map(p => [p.job_id, { lat: Number(p.lat), lng: Number(p.lng) }])) });
+    return json({ day, today, rules: clockRules(), pingMinutes: 15, shifts, drivers, routesError, audit, pins: Object.fromEntries(pins.map(p => [p.job_id, { lat: Number(p.lat), lng: Number(p.lng) }])) });
   } catch (error) { return errorResponse(error); }
 }
