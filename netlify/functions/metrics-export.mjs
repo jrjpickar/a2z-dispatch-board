@@ -4,13 +4,15 @@
 // day-by-day crew log (job_day_log, plus older days rebuilt from the job log
 // payloads kept on Make runs since 1.8), who booked what on the board, EOD
 // sheet totals, the worker/driver/vehicle rosters and Make run health.
-// Nothing is written. Without METRICS_EXPORT_KEY set the feed is off (503).
+// The only thing written is a missing map pin (job_geocode), looked up after the answer
+// has gone out. Without METRICS_EXPORT_KEY set the feed is off (503).
 import { db, ensureSchema } from './db.mjs';
 import { json, errorResponse } from '../../lib/http.mjs';
 import { secretMatches } from '../../lib/session.mjs';
 import { buildExport } from '../../lib/metrics-export.mjs';
+import { fillPins } from '../../lib/job-pins.mjs';
 
-export default async function handler(request) {
+export default async function handler(request, context) {
   try {
     if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405, { Allow: 'GET' });
     const expected = process.env.METRICS_EXPORT_KEY || '';
@@ -18,6 +20,9 @@ export default async function handler(request) {
     const supplied = request.headers.get('x-metrics-key') || (request.headers.get('authorization') || '').replace(/^Bearer /, '');
     if (!secretMatches(supplied, expected)) return json({ error: 'Invalid metrics key' }, 401);
     const sql = db(); await ensureSchema(sql);
-    return json(await buildExport(sql));
+    let missing = [];
+    const feed = await buildExport(sql, { onMissingPins: list => { missing = list; } });
+    if (missing.length && typeof context?.waitUntil === 'function') context.waitUntil(fillPins(sql, missing).catch(error => console.error('Job map pin lookup failed', error?.message)));
+    return json(feed);
   } catch (error) { return errorResponse(error); }
 }
