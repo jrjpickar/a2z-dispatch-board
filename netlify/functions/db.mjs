@@ -320,3 +320,8 @@ async function createSchema(sql) {
   )`;
   });
 }
+
+// This is a helper, not an endpoint, but Netlify deploys every file in this folder as a function.
+// Without a default export it counts as an old Lambda style function, and the deploy fails once
+// all environment variables together pass 4 KB. Keep this.
+export default () => new Response('Not found', { status: 404 });
