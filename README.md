@@ -222,6 +222,8 @@ Charts (`lib/dashboard-stats.mjs`, board time zone `BOARD_TIME_ZONE`, default Am
 
 ## Truck mileage photo to clock in (Dec 22, 2026)
 
+- Drivers clock in once to start the day and clock out once to end it. The Field App shows the day clock and the driver's routes; tool requests and the whole-day worksheet are under **More**. **Mark Done** on a stop opens that stop's worksheet (filled in from the route) with receipt upload; saving it marks the stop. The worksheet goes to Make by itself when the driver clocks out for the day. **Log unscheduled trip** and **Upload receipt** are at the bottom of the main screen. The day is saved on the first route scheduled that day (`driver-route:<moveId>`), so a driver needs a route that day to clock in, and clock runs to Make carry that first route for the whole day.
+- Jobs Scheduled > Time Clock shows one row per driver: truck, next stop, stops done, hours and what needs a look. Crew jobs are listed below, one row per job. Sandbox: `node sandbox/time-clock-board-server.mjs`.
 - A driver must take a photo of the truck's mileage before **Clock In** shows on a route. The server also refuses a route clock in with no photo, or one over 2 hours old. Crew job clock ins are unchanged.
 - Each route clock in needs its own photo. Files are kept in Netlify Blobs (store `truck-mileage`). After 10 days a nightly function (`truck-mileage-archive`, 10:30 UTC) moves them to the store `truck-mileage-archive`. Nothing is deleted.
 - Board: **Jobs Scheduled > Time Clock** shows the photo on the driver's shift. **Mileage photos** lists all of them: Last 10 days or Archived, with search and a day filter.
@@ -232,5 +234,5 @@ Charts (`lib/dashboard-stats.mjs`, board time zone `BOARD_TIME_ZONE`, default Am
 
 - One worksheet per driver per day, covering every route shift. Autosaves to the server as the driver types; survives reloads and new phones.
 - Send needs every route of the day clocked out and signed. After sending the driver can edit and tap **Send update** (same `worksheetId`, next `version`, `edited: true`). Details: DRIVER-WORKSHEET-SETUP.md.
-- **Manually log unscheduled trip** adds a drop off that is not on the schedule. It works with no route clock in; the row reaches Make with `unscheduled: true`.
+- **Log unscheduled trip** adds a drop off that is not on the schedule. It works with no route clock in; the row reaches Make with `unscheduled: true`.
 - Local sandbox: `node sandbox/driver-worksheet-server.mjs`, then open http://localhost:8787/driver/ (real worksheet code on PGlite, Make mocked).

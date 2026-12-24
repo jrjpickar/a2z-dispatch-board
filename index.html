@@ -797,6 +797,22 @@
   .ghl-active-badge { display: inline-block; margin-top: 5px; padding: 2px 7px; border-radius: 999px; font: 700 9px 'IBM Plex Mono', monospace; letter-spacing: .05em; text-transform: uppercase; background: #fff1dd; color: #8a4b00; border: 1px solid #e8c48e; }
   body.dark-mode .ghl-active-badge { background: #3a2c17; color: #f4c27a; border-color: #7a5a2a; }
   .completed-empty { padding: 18px; color: var(--ink-soft); font-size: 13px; }
+  .completed-switch { max-width: 320px; margin-bottom: 14px; }
+  .dl-log { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; }
+  .dl-log summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding: 12px 16px; cursor: pointer; font-size: 13px; }
+  .dl-log summary b { font-size: 14px; }
+  .dl-log summary .dl-tags { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .dl-tag { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--bg); color: var(--ink-soft); border: 1px solid var(--border); }
+  .dl-tag.ok { background: #e3f3e8; color: #1f6b3a; border-color: #b5dcc2; }
+  .dl-tag.warn { background: #fff1dd; color: #8a4b00; border-color: #e8c48e; }
+  body.dark-mode .dl-tag.ok { background: #1b3325; color: #9bdcb2; border-color: #2f5a40; }
+  body.dark-mode .dl-tag.warn { background: #3a2c17; color: #f4c27a; border-color: #7a5a2a; }
+  .dl-body { padding: 0 16px 14px; }
+  .dl-slack { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; padding-bottom: 10px; }
+  .dl-body .jobs-table-wrap { overflow-x: auto; }
+  .dl-files { display: flex; flex-wrap: wrap; gap: 6px; }
+  .dl-files img { display: block; width: 54px; height: 54px; object-fit: cover; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+  .dl-foot { font-size: 13px; padding: 4px 2px; }
   #eodDoneDispatchView { padding: 18px 20px; }
   #jobsPanel.eod-mode > :not(.jobs-panel-head):not(#eodDoneDispatchView) { display: none !important; }
   /* Time Clock (Jobs Scheduled > Time Clock): field app punches, live location, map */
@@ -877,6 +893,13 @@
   .tc-map-name { background: var(--card); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font: 600 11px 'Inter', sans-serif; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
   .tc-sumbox + .tc-sumbox { margin-top: 6px; }
   .tc-routes { gap: 8px; }
+  .tc-group-label { margin: 16px 2px 8px; font: 600 12px 'Oswald', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+  .tc-driver-next { font-size: 13px; color: var(--ink); margin-top: 2px; overflow-wrap: anywhere; }
+  .tc-driver-body { padding: 12px 16px 16px; }
+  .tc-driver-shift { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: baseline; font-size: 13px; margin-bottom: 10px; }
+  .tc-driver-shift .k { font: 600 11px 'Oswald', sans-serif; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); margin-right: 6px; }
+  .tc-driver-shift b { font-family: 'IBM Plex Mono', monospace; }
+  .tc-driver-body > .tc-sumbox { margin-bottom: 6px; }
   .tc-route ol { margin: 4px 0 0; padding-left: 22px; display: grid; gap: 4px; }
   @keyframes tcpulse { 0% { box-shadow: 0 0 0 0 rgba(47,116,192,.55); } 100% { box-shadow: 0 0 0 16px rgba(47,116,192,0); } }
   @media (prefers-reduced-motion: reduce) { .tc-live-dot { animation: none; } }
@@ -2403,6 +2426,23 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
 </div>
 
 <div class="dispatch-view" id="completedDispatchView" hidden>
+  <div class="segmented completed-switch" role="group" aria-label="Completed">
+    <button type="button" class="segmented-option active" data-completed-show="jobs" aria-pressed="true">Jobs</button>
+    <button type="button" class="segmented-option" data-completed-show="logs" aria-pressed="false">Driver logs</button>
+  </div>
+  <div id="completedLogs" hidden>
+    <div class="psv-head">
+      <div><h2>Driver Logs</h2><p>What each driver sent for the day, newest first. Sent logs also post to Slack.</p></div>
+      <div class="completed-tools">
+        <select id="dlShow" aria-label="Show"><option value="all">All logs</option><option value="sent">Sent</option><option value="unsent">Not sent yet</option></select>
+        <input type="date" id="dlDay" class="jobs-search" style="width:auto" aria-label="Day">
+        <input type="search" id="dlSearch" class="jobs-search" placeholder="Search driver, address or customer" autocomplete="off" aria-label="Search driver logs">
+      </div>
+    </div>
+    <div id="dlList"></div>
+    <div class="dl-foot"><span id="dlMsg" role="status"></span> <button type="button" class="btn-ghost eod-day-btn" id="dlMore" hidden>Load more</button></div>
+  </div>
+  <div id="completedJobs">
   <div class="psv-head">
     <div><h2>Completed Jobs</h2><p>Jobs marked Completed or Cancelled on the board, newest first. They no longer show on Labor Dispatch.</p></div>
     <div class="completed-tools">
@@ -2421,6 +2461,7 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
       <thead><tr><th>Job ID</th><th>Client</th><th>Value</th><th>Address</th><th>Last report date</th><th>Closed</th><th>Status</th></tr></thead>
       <tbody id="completedBody"></tbody>
     </table>
+  </div>
   </div>
 </div>
 
@@ -7688,6 +7729,89 @@ function renderCompletedView() {
   }).join('') : `<tr class="job-group-empty-row"><td colspan="7" class="completed-empty">${all.length ? 'No closed jobs match.' : 'No jobs have been closed on the board yet.'}</td></tr>`;
   if (rows.length > shown.length) document.getElementById('completedBody').insertAdjacentHTML('beforeend', `<tr class="job-group-empty-row"><td colspan="7" class="completed-empty">Showing the newest 300. Search to find older jobs.</td></tr>`);
 }
+/* ---------- Completed > Driver logs ---------- */
+// One card per driver per day (/api/driver-day-logs). View-only users get no fees or receipts.
+const driverLogs = { showing: false, items: [], next: null, money: false, seq: 0, timer: null };
+const DL_ACTIONS = { drop_off: 'Drop off', pick_up: 'Pick up', swap: 'Swap' };
+const dlTime = at => new Date(at).toLocaleTimeString('en-US', { timeZone: BOARD_TZ, hour: 'numeric', minute: '2-digit' });
+const dlUsd = v => v === null || v === undefined ? '' : v.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const dlCount = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+function dlSlack(log) {
+  const s = log.slack;
+  if (!s) return { tag: '', line: '' };
+  const open = /^https:\/\/[a-z0-9.-]+\.slack\.com\//i.test(s.link) ? `<a href="${escapeAttr(s.link)}" target="_blank" rel="noopener">Open in Slack</a>` : '';
+  const [label, tone] = { posted: ['In Slack', 'ok'], posting: ['Posting to Slack', ''], failed: ['Slack failed', 'warn'], waiting: ['Not in Slack', 'warn'], off: ['Slack off', ''] }[s.state];
+  const retry = ['failed', 'waiting'].includes(s.state) && !currentSession.isViewer ? `<button type="button" class="btn-ghost eod-day-btn" data-dl-slack>${s.state === 'failed' ? 'Retry Slack' : 'Post to Slack'}</button>` : '';
+  return { tag: `<span class="dl-tag ${tone}">${label}</span>`, line: [s.reason ? `<span>${escapeAttr(s.reason)}</span>` : '', open, retry].join(' ').trim() };
+}
+function dlCard(log, open) {
+  const day = new Date(log.day + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const mins = log.workedMinutes, slack = dlSlack(log), money = driverLogs.money;
+  const facts = [
+    log.clockInAt && log.clockOutAt ? `${dlTime(log.clockInAt)} to ${dlTime(log.clockOutAt)} (${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m)` : '',
+    dlCount(log.trips.length, 'trip'), log.tons === null ? '' : `${log.tons} tons`, money ? dlUsd(log.dumpFees) && `${dlUsd(log.dumpFees)} fees` : '', dlCount(log.receipts, 'receipt')].filter(Boolean);
+  const sent = log.sentAt ? `<span class="dl-tag ok">Sent ${escapeAttr(dlTime(log.sentAt))}${log.version > 1 ? `, version ${log.version}` : ''}</span>` : '<span class="dl-tag warn">Not sent yet</span>';
+  const files = trip => (trip.files || []).map((f, i) => { const url = '/api/driver-day-logs?receipt=' + encodeURIComponent(f.id);
+    return `<a href="${escapeAttr(url)}" target="_blank" rel="noopener" title="Open the receipt">${f.pdf ? `PDF ${i + 1}` : `<img src="${escapeAttr(url)}" alt="Receipt ${i + 1}" loading="lazy">`}</a>`; }).join('');
+  const receiptCell = trip => { const gone = trip.receipts - (trip.files || []).length;
+    return money ? (trip.receipts ? `<div class="dl-files">${files(trip)}</div>${gone > 0 ? `<span class="eod-muted">${dlCount(gone, 'file')} not saved here</span>` : ''}` : 'None') : String(trip.receipts); };
+  const photos = log.mileagePhotos.map(id => `<a href="${tcPhotoUrl(id)}" target="_blank" rel="noopener">Truck mileage photo</a>`).join(' ');
+  return `<details class="dl-log" data-dl="${escapeAttr(log.day + '|' + log.worksheetId)}"${open ? ' open' : ''}>
+    <summary><b>${escapeAttr(log.driverName || 'Driver')}</b><span>${escapeAttr(day)}</span><span class="eod-muted">${escapeAttr(facts.join(' · '))}</span><span class="dl-tags">${sent}${slack.tag}</span></summary>
+    <div class="dl-body">${slack.line || photos ? `<div class="dl-slack">${slack.line} ${photos}</div>` : ''}
+      <div class="jobs-table-wrap"><table class="jobs"><thead><tr><th>Trip</th><th>Address</th><th>Customer</th><th>Container</th><th>Tons</th>${money ? '<th>Dump fee</th>' : ''}<th>Receipts</th></tr></thead><tbody>${log.trips.map((t, i) => `<tr>
+        <td data-label="Trip">${i + 1}. ${DL_ACTIONS[t.action] || 'Stop'}${t.unscheduled ? '<br><span class="eod-muted">Unscheduled</span>' : ''}</td>
+        <td data-label="Address">${escapeAttr(t.address || 'N/A')}</td><td data-label="Customer">${escapeAttr(t.customer || 'N/A')}</td><td data-label="Container">${escapeAttr(t.containerType || 'N/A')}</td>
+        <td data-label="Tons">${t.tons ?? 'N/A'}</td>${money ? `<td data-label="Dump fee">${dlUsd(t.dumpFee) || 'N/A'}${t.paymentMethod ? `<br><span class="eod-muted">${escapeAttr(t.paymentMethod)}${t.checkNumber ? ' ' + escapeAttr(t.checkNumber) : ''}</span>` : ''}</td>` : ''}
+        <td data-label="Receipts">${receiptCell(t)}</td></tr>`).join('')}</tbody></table></div></div></details>`;
+}
+async function loadDriverLogs(more = false) {
+  const seq = ++driverLogs.seq, $ = id => document.getElementById(id), msg = $('dlMsg');
+  $('dlMore').hidden = true; msg.textContent = 'Loading...';
+  try {
+    const query = new URLSearchParams({ q: $('dlSearch').value, day: $('dlDay').value, show: $('dlShow').value, offset: more ? driverLogs.next || 0 : 0 });
+    const res = await fetchWithTimeout('/api/driver-day-logs?' + query, {}, 20000);
+    const body = await res.json().catch(() => ({}));
+    if (seq !== driverLogs.seq) return;
+    if (!res.ok) throw new Error(body.error || 'HTTP ' + res.status);
+    const list = $('dlList'), open = new Set([...list.querySelectorAll('details[open]')].map(d => d.dataset.dl));
+    driverLogs.money = body.money; driverLogs.next = body.next;
+    const html = body.logs.map(log => dlCard(log, open.has(log.day + '|' + log.worksheetId))).join('');
+    if (more) list.insertAdjacentHTML('beforeend', html); else list.innerHTML = html;
+    $('dlMore').hidden = body.next === null;
+    msg.textContent = list.children.length ? '' : $('dlSearch').value || $('dlDay').value || $('dlShow').value !== 'all' ? 'No driver logs match.' : 'No driver logs yet.';
+  } catch (error) {
+    if (seq !== driverLogs.seq) return;
+    msg.textContent = "Couldn't load driver logs: " + error.message;
+    $('dlMore').hidden = !more;
+  }
+}
+document.querySelector('.completed-switch').addEventListener('click', e => {
+  const btn = e.target.closest('[data-completed-show]');
+  if (!btn) return;
+  driverLogs.showing = btn.dataset.completedShow === 'logs';
+  document.querySelectorAll('[data-completed-show]').forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn); });
+  document.getElementById('completedLogs').hidden = !driverLogs.showing;
+  document.getElementById('completedJobs').hidden = driverLogs.showing;
+  if (driverLogs.showing) loadDriverLogs();
+});
+document.getElementById('dlSearch').addEventListener('input', () => { clearTimeout(driverLogs.timer); driverLogs.timer = setTimeout(loadDriverLogs, 300); });
+for (const id of ['dlDay', 'dlShow']) document.getElementById(id).addEventListener('change', () => loadDriverLogs());
+document.getElementById('dlMore').addEventListener('click', () => loadDriverLogs(true));
+document.getElementById('dlList').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-dl-slack]');
+  if (!btn) return;
+  const [day, worksheetId] = btn.closest('[data-dl]').dataset.dl.split('|');
+  btn.disabled = true; btn.textContent = 'Posting...';
+  try {
+    const res = await fetchWithTimeout('/api/driver-day-logs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ day, worksheetId }) }, 60000);
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'HTTP ' + res.status);
+    showToast('Driver log is in Slack.');
+  } catch (error) { showToast(error.message, true); }
+  loadDriverLogs();
+});
+
 document.getElementById('completedSearch').addEventListener('input', renderCompletedView);
 document.getElementById('completedFilter').addEventListener('change', renderCompletedView);
 document.getElementById('completedBody').addEventListener('click', e => {
@@ -7797,7 +7921,7 @@ document.getElementById('eodDoneToday').addEventListener('click', () => { docume
 
 /* ---------- Time Clock (Jobs Scheduled > Time Clock) ----------
    Field app clock ins / clock outs for a day (GET /api/time-clock), one expandable
-   row per job: who is on the clock, hours, where they clocked in and out, their live
+   row per driver (their whole day) and per crew job: who is on the clock, hours, where they clocked in and out, their live
    location, and the work summary. Map opens an in-board map (Leaflet + OpenStreetMap,
    loaded the first time) with the job pin, the clock in / out spots, the path and a
    live dot. Refreshes every minute while the view is open and in use (stops after 15 idle minutes). Read only. */
@@ -7831,6 +7955,7 @@ function tcSignOff(s) {
   const ot = m.overtime ? `<div><span class="k">Overtime</span><span class="tc-chip flag"><i></i>Over 8 hrs</span> Authorized by ${escapeAttr(m.overtimeAuthorizedBy || 'not entered')}</div>` : '';
   return `${ot}<div><span class="k">Breaks</span>${breaks}</div><div><span class="k">Location consent</span>${m.locationConsent ? 'Yes' : '<span class="eod-muted">No</span>'}</div><div class="tc-sig-row"><span class="k">Signed</span>${sig}</div>`;
 }
+const tcSummary = s => `<div class="tc-sumbox"><div><span class="k">Work done</span>${escapeAttr(s.summary.work)}${s.summary.lang === 'es' ? ' <span class="eod-muted">(Spanish)</span>' : ''}</div>${s.summary.notes ? `<div class="note"><span class="k">For dispatch</span>${escapeAttr(s.summary.notes)}</div>` : ''}${tcSignOff(s)}</div>`;
 // The truck's mileage at clock in (driver routes only: the server sends mileagePhoto just for those).
 const tcPhotoUrl = id => '/api/truck-mileage?photo=' + encodeURIComponent(id);
 function tcMileage(s) {
@@ -7861,7 +7986,7 @@ async function tcLoadPhotos(more) {
   }
 }
 // Driver's day: Logistics routes with their stops, then what the driver logged on the worksheet.
-// Shown once per job row, under the driver's last shift there.
+// Shown once per driver.
 const TC_STOP = { pickup: 'Pickup', delivery: 'Delivery', dropoff: 'Drop off', stop: 'Stop', drop_off: 'Drop off', pick_up: 'Pick up', swap: 'Swap' };
 function tcRoutes(s) {
   const d = tcData?.drivers?.[s.workerKey];
@@ -7871,7 +7996,7 @@ function tcRoutes(s) {
   const routes = d.routes.map(r => {
     const done = r.stops.filter(x => x.completedAt).length;
     const stops = r.stops.map(x => `<li><b>${escapeAttr(TC_STOP[x.type] || 'Stop')}</b> ${escapeAttr(x.address)}${x.completedAt ? ` <span class="tc-chip onsite"><i></i>Done ${escapeAttr(pacificDayOf(x.completedAt) !== tcData.day ? new Date(x.completedAt).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }) + ', ' : '')}${escapeAttr(tcFmt(x.completedAt))}</span>` : ` <span class="eod-muted">${join(['Not marked done', x.scheduledDate && x.scheduledDate !== tcData.day ? x.scheduledDate : '', time(x.scheduledTime)])}</span>`}</li>`).join('');
-    return `<div class="tc-route"><div><b>${join([r.clientName, r.equipment || r.movementType, r.assetName]) || 'Route'}</b> <span class="eod-muted">${join([time(r.scheduledTime), String(r.status).replace(/_/g, ' '), `${done} of ${r.stops.length} stops done`])}</span>${r.clocked ? ' <span class="tc-chip"><i></i>Clocked in on this route</span>' : ''}</div>${stops ? `<ol>${stops}</ol>` : ''}</div>`;
+    return `<div class="tc-route"><div><b>${join([r.clientName, r.equipment || r.movementType, r.assetName]) || 'Route'}</b> <span class="eod-muted">${join([time(r.scheduledTime), String(r.status).replace(/_/g, ' '), `${done} of ${r.stops.length} stops done`])}</span></div>${stops ? `<ol>${stops}</ol>` : ''}</div>`;
   }).join('');
   const w = d.worksheet;
   const sheet = w ? `<div class="tc-route"><div><b>Driver worksheet</b> <span class="eod-muted">${w.sentAt ? 'Sent ' + escapeAttr(tcFmt(w.sentAt)) : 'Draft, not sent'}</span></div><ol>${w.rows.map(x => `<li><b>${escapeAttr(TC_STOP[x.action] || 'Stop')}</b> ${join([x.address, x.customer, x.containerType, x.tons !== '' && x.tons != null ? x.tons + ' tons' : '', x.checkNumber ? 'Check ' + x.checkNumber : '', x.receipts ? x.receipts + ' receipt' + (x.receipts === 1 ? '' : 's') : ''])}${x.unscheduled ? ' <span class="tc-chip near"><i></i>Unscheduled</span>' : ''}${x.completed ? ' <span class="tc-chip onsite"><i></i>Done</span>' : ''}</li>`).join('')}</ol></div>` : '';
@@ -7902,6 +8027,40 @@ function pacificToUtcIso(ymd, hhmm) {
 function tcFlag(s, job) {
   return !!s.clockOut?.auto || s.summary?.breaksCertified === false || s.clockIn?.status === 'away' || s.clockOut?.status === 'away' || (!s.clockOut && (s.last?.status === 'away' || tcStale(s))) || tcPastEnd(s, job) || !!s.summary?.overtime || !!s.summary?.notes;
 }
+// Drivers clock in and out once, for the day. The server saves that on a route, so every
+// route shift belongs to the driver, not to the address of that route.
+const tcIsDriverShift = s => String(s?.jobId || '').startsWith('driver-route:');
+// What needs a look on a driver's day. Distance from one route's address means nothing here.
+function tcDriverIssues(s) {
+  const m = s.summary || {};
+  return [s.clockOut?.auto && 'Never clocked out', tcStale(s) && 'No update since ' + tcFmt((s.last || s.clockIn).at), m.breaksCertified === false && 'Missed breaks',
+    m.overtime && 'Over 8 hrs', m.notes && 'Note for dispatch', m.manual && 'Clocked out by dispatch'].filter(Boolean);
+}
+const tcShiftFlag = (s, job) => tcIsDriverShift(s) ? tcDriverIssues(s).length > 0 : tcFlag(s, job);
+function tcDriverRow(g, day) {
+  const shifts = g.shifts.slice().sort((a, b) => a.clockIn.at.localeCompare(b.clockIn.at));
+  const open = shifts.find(s => !s.clockOut), last = shifts[shifts.length - 1];
+  const routes = tcData.drivers?.[last.workerKey]?.routes || [], stops = routes.flatMap(r => r.stops.map(x => ({ ...x, client: r.clientName })));
+  const done = stops.filter(x => x.completedAt).length, next = stops.find(x => !x.completedAt);
+  const trucks = [...new Set(routes.map(r => r.assetName).filter(Boolean))].join(', ');
+  const worked = shifts.reduce((ms, s) => ms + Math.max(0, (s.clockOut ? Date.parse(s.clockOut.at) : Date.now()) - Date.parse(s.clockIn.at)), 0);
+  const issues = [...new Set(shifts.flatMap(tcDriverIssues))];
+  const where = !open ? '' : tcData.routesError ? 'Routes could not be loaded' : next ? `Next: ${TC_STOP[next.type] || 'Stop'}, ${[next.address, next.client].filter(Boolean).join(' · ')}` : stops.length ? 'All stops done' : 'No route assigned';
+  const spot = p => p?.status === 'manual' ? '<span class="tc-chip flag">Manual time; no GPS reading</span>' : '';
+  const times = shifts.map(s => {
+    const since = pacificDayOf(s.clockIn.at) !== day ? new Date(s.clockIn.at).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }) + ', ' : '';
+    return `<div class="tc-driver-shift"><span><span class="k">In</span><b>${escapeAttr(since + tcFmt(s.clockIn.at))}</b> ${spot(s.clockIn)}</span>
+      <span><span class="k">Out</span>${s.clockOut ? `<b>${escapeAttr(tcFmt(s.clockOut.at))}</b> ${spot(s.clockOut)}` : 'On the clock'}</span>
+      <span>${s.clockOut ? '' : `<span class="k">Last location</span>${escapeAttr(tcFmt((s.last || s.clockIn).at))} `}<button type="button" class="tc-map-btn" data-tc-map="${escapeAttr(s.id)}">Map</button></span>${clockAdminButtons(s)}</div>`;
+  }).join('');
+  const sums = shifts.map(s => `${tcMileage(s)}${s.summary ? tcSummary(s) : ''}`).join('');
+  return `<details class="tc-job tc-driver" data-tc-job="${escapeAttr(g.id)}"${tcOpenJobs.has(g.id) ? ' open' : ''}>
+    <summary><div class="tc-job-head"><div class="tc-job-name">${escapeAttr(g.name || 'Driver')}</div>${trucks ? `<div class="tc-job-meta">${escapeAttr(trucks)}</div>` : ''}${where ? `<div class="tc-driver-next">${escapeAttr(where)}</div>` : ''}</div>
+      <div class="tc-counts">${issues.length ? `<span class="tc-chip flag"><i></i>${escapeAttr(issues[0])}${issues.length > 1 ? ` +${issues.length - 1}` : ''}</span>` : ''}${stops.length ? `<span class="tc-chip">${done} of ${stops.length} stops</span>` : ''}${open
+        ? `<span class="tc-chip live"><i></i>On the clock ${tcHm(worked)}</span>` : `<span class="tc-chip onsite"><i></i>Day ended ${escapeAttr(tcFmt(last.clockOut.at))} · ${tcHm(worked)}</span>`}</div></summary>
+    <div class="tc-driver-body">${times}${issues.length > 1 ? `<div class="tc-driver-shift"><span><span class="k">Need a look</span>${escapeAttr(issues.join(' · '))}</span></div>` : ''}${tcRoutes(last)}${sums}</div>
+  </details>`;
+}
 function tcGroups(day) {
   const feed = new Map((dashboardData.jobs || []).map(j => [j.id, j]));
   const groups = new Map();
@@ -7910,7 +8069,12 @@ function tcGroups(day) {
     return groups.get(id);
   };
   for (const job of dashboardData.jobs || []) if (!isClosedOnBoard(job) && getReportDate(job) === day && getCrew(job).some(w => w && w.name)) group(job.id, job);
-  for (const s of (tcData && tcData.day === day ? tcData.shifts : [])) group(s.jobId, feed.get(s.jobId), s).shifts.push(s);
+  for (const s of (tcData && tcData.day === day ? tcData.shifts : [])) {
+    if (!tcIsDriverShift(s)) { group(s.jobId, feed.get(s.jobId), s).shifts.push(s); continue; }
+    const id = 'driver:' + s.workerKey;
+    if (!groups.has(id)) groups.set(id, { id, driver: true, job: null, name: s.workerName, client: '', shifts: [], crew: [] });
+    groups.get(id).shifts.push(s);
+  }
   return [...groups.values()];
 }
 async function loadTimeClock() {
@@ -7946,19 +8110,24 @@ function renderTimeClockView() {
   const words = document.getElementById('jobSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const all = tcGroups(day);
   populateClockWorkers(all);
-  const groups = all.filter(g => { const hay = [g.name, g.client, g.id, ...g.crew, ...g.shifts.map(s => s.workerName)].join(' ').toLowerCase(); return words.every(w => hay.includes(w)); })
+  const groups = all.filter(g => { const hay = [g.name, g.client, g.id, ...g.crew, ...g.shifts.flatMap(s => [s.workerName, s.jobAddress, s.clientName]),
+      ...(g.driver ? (tcData.drivers?.[g.shifts[0].workerKey]?.routes || []).flatMap(r => [r.clientName, r.assetName, ...r.stops.map(x => x.address)]) : [])].join(' ').toLowerCase(); return words.every(w => hay.includes(w)); })
     .sort((a, b) => (b.shifts.some(s => !s.clockOut) - a.shifts.some(s => !s.clockOut)) || (b.shifts.length - a.shifts.length) || a.name.localeCompare(b.name));
   const shifts = all.flatMap(g => g.shifts);
   const onClock = new Set(shifts.filter(s => !s.clockOut).map(s => s.workerName.toLowerCase())).size;
   const out = new Set(shifts.filter(s => s.clockOut).map(s => s.workerName.toLowerCase())).size;
   const notIn = all.reduce((t, g) => t + g.crew.filter(n => !g.shifts.some(s => s.workerName.toLowerCase() === n.toLowerCase())).length, 0);
-  const flags = all.reduce((t, g) => t + g.shifts.filter(s => tcFlag(s, g.job)).length, 0);
+  const flags = all.reduce((t, g) => t + g.shifts.filter(s => tcShiftFlag(s, g.job)).length, 0);
   document.getElementById('tcStats').innerHTML = [['live', onClock, 'On the clock'], ['', out, 'Clocked out'], ['', notIn, 'Not clocked in'], [flags ? 'flag' : '', flags, 'Need a look']]
     .map(([cls, n, label]) => `<div class="eod-stat ${cls}"><b>${n}</b><span>${label}</span></div>`).join('');
   const countEl = document.getElementById('jobSearchCount');
   if (countEl) countEl.textContent = words.length ? `${groups.length} of ${all.length}` : '';
   if (!groups.length) { document.getElementById('tcJobs').innerHTML = `<div class="completed-wrap completed-empty">${all.length ? 'Nothing matches.' : 'No crews scheduled and no clock ins on this day.'}</div>`; return; }
-  document.getElementById('tcJobs').innerHTML = (tcData.routesError ? '<div class="job-log-msg" role="status">Driver routes could not be loaded. Clock times below are correct. Press Refresh to try again.</div>' : '') + groups.map(g => {
+  const drivers = groups.filter(g => g.driver).sort((a, b) => b.shifts.some(s => !s.clockOut) - a.shifts.some(s => !s.clockOut) || a.name.localeCompare(b.name));
+  const crews = groups.filter(g => !g.driver);
+  document.getElementById('tcJobs').innerHTML = (tcData.routesError ? '<div class="job-log-msg" role="status">Driver routes could not be loaded. Clock times below are correct. Press Refresh to try again.</div>' : '')
+    + (drivers.length ? '<h4 class="tc-group-label">Drivers</h4>' + drivers.map(g => tcDriverRow(g, day)).join('') : '')
+    + (drivers.length && crews.length ? '<h4 class="tc-group-label">Crew jobs</h4>' : '') + crews.map(g => {
     const live = g.shifts.filter(s => !s.clockOut).length, done = g.shifts.filter(s => s.clockOut).length;
     const missing = g.crew.filter(n => !g.shifts.some(s => s.workerName.toLowerCase() === n.toLowerCase()));
     const flagged = g.shifts.filter(s => tcFlag(s, g.job)).length;
@@ -7968,7 +8137,7 @@ function renderTimeClockView() {
       const hours = s.clockOut ? `${tcHours(s.clockIn.at, s.clockOut.at)} h` : `<span class="tc-chip live"><i></i>${tcHm(Date.now() - Date.parse(s.clockIn.at))}</span>`;
       const outCell = s.clockOut ? escapeAttr(tcFmt(s.clockOut.at)) + (s.clockOut.auto ? '<div><span class="tc-chip flag"><i></i>Never clocked out</span></div>' : '') : tcPastEnd(s, g.job) ? '<span class="tc-chip flag"><i></i>No clock out</span>' : '<span class="eod-muted">On the clock</span>';
       const mileage = tcMileage(s);
-      const sum = s.summary || routes || mileage ? `<tr class="tc-sum"><td colspan="7">${s.summary ? `<div class="tc-sumbox"><div><span class="k">Work done</span>${escapeAttr(s.summary.work)}${s.summary.lang === 'es' ? ' <span class="eod-muted">(Spanish)</span>' : ''}</div>${s.summary.notes ? `<div class="note"><span class="k">For dispatch</span>${escapeAttr(s.summary.notes)}</div>` : ''}${tcSignOff(s)}</div>` : ''}${mileage}${routes}</td></tr>` : '';
+      const sum = s.summary || routes || mileage ? `<tr class="tc-sum"><td colspan="7">${s.summary ? tcSummary(s) : ''}${mileage}${routes}</td></tr>` : '';
       return `<tr${sum ? ' class="tc-has-sum"' : ''}><td><b>${escapeAttr(s.workerName)}</b>${clockAdminButtons(s)}${pacificDayOf(s.clockIn.at) !== day ? `<div class="eod-muted">since ${escapeAttr(new Date(s.clockIn.at).toLocaleDateString('en-US', { timeZone: BOARD_TZ, month: 'short', day: 'numeric' }))}</div>` : ''}</td>
         <td class="mono">${escapeAttr(tcFmt(s.clockIn.at))}</td><td class="mono">${outCell}</td><td class="mono">${hours}</td>
         <td>${tcLocCell(s, 'in')}</td><td>${tcLiveCell(s)}</td><td>${tcLocCell(s, 'out')}</td></tr>${sum}`;
@@ -8025,9 +8194,9 @@ function tcDrawMap() {
   const t = st.target;
   const shifts = (tcData.shifts || []).filter(s => t.jobId ? s.jobId === t.jobId : s.id === t.shiftId);
   if (!shifts.length) return;
-  const jobId = shifts[0].jobId, pin = tcData.pins?.[jobId];
+  const jobId = shifts[0].jobId, driver = tcIsDriverShift(shifts[0]), pin = driver ? null : tcData.pins?.[jobId];
   const job = (dashboardData.jobs || []).find(j => j.id === jobId);
-  document.getElementById('tcMapTitle').textContent = t.jobId ? `${(job && job.name) || shifts[0].jobAddress} · whole crew` : `${shifts[0].workerName} · ${(job && job.name) || shifts[0].jobAddress}`;
+  document.getElementById('tcMapTitle').textContent = t.jobId ? `${(job && job.name) || shifts[0].jobAddress} · whole crew` : driver ? `${shifts[0].workerName} · driver` : `${shifts[0].workerName} · ${(job && job.name) || shifts[0].jobAddress}`;
   const one = shifts[0];
   document.getElementById('tcMapSub').textContent = t.jobId ? `${shifts.filter(s => !s.clockOut).length} on the clock, ${shifts.filter(s => s.clockOut).length} clocked out` :
     `In ${tcFmt(one.clockIn.at)}${one.clockOut ? ' · Out ' + tcFmt(one.clockOut.at) : ' · ' + (tcStale(one) ? 'no update since ' + tcFmt(one.last?.at) : 'live, updated ' + tcFmt(one.last?.at))}`;
@@ -8048,7 +8217,7 @@ function tcDrawMap() {
     if (s.clockOut?.lat != null) { L.marker([s.clockOut.lat, s.clockOut.lng], { icon: icon('tc-punch out') }).bindTooltip(`${s.workerName} clocked out ${tcFmt(s.clockOut.at)}`).addTo(layer); pts.push([s.clockOut.lat, s.clockOut.lng]); }
     if (!s.clockOut && s.last?.lat != null) {
       L.marker([s.last.lat, s.last.lng], { icon: icon('tc-live-dot' + (tcStale(s) ? ' stale' : '')), zIndexOffset: 1000 })
-        .bindTooltip(`${s.workerName} · ${tcStatusLabel(s.last, true)} · ${tcFmt(s.last.at)}`, { permanent: shifts.length > 1, direction: 'top', offset: [0, -10], className: 'tc-map-name' }).addTo(layer);
+        .bindTooltip(`${s.workerName}${driver ? '' : ' · ' + tcStatusLabel(s.last, true)} · ${tcFmt(s.last.at)}`, { permanent: shifts.length > 1, direction: 'top', offset: [0, -10], className: 'tc-map-name' }).addTo(layer);
       if (s.last.acc) L.circle([s.last.lat, s.last.lng], { radius: s.last.acc * 0.3048, color: '#2f74c0', weight: 0, fillOpacity: 0.1 }).addTo(layer);
       pts.push([s.last.lat, s.last.lng]);
     }
@@ -10456,7 +10625,7 @@ document.querySelectorAll('.dispatch-view-tab').forEach(tab => tab.addEventListe
   document.getElementById('logisticsDispatchView').hidden = !logistics;
   document.getElementById('scheduleDispatchView').hidden = view !== 'schedule';
   document.getElementById('completedDispatchView').hidden = view !== 'completed';
-  if (view === 'completed') { renderCompletedView(); if (!closedJobsLoaded) loadClosedJobs(); }
+  if (view === 'completed') { if (driverLogs.showing) loadDriverLogs(); renderCompletedView(); if (!closedJobsLoaded) loadClosedJobs(); }
   document.getElementById('adminDispatchView').hidden = view !== 'admin';
   document.getElementById('healthDispatchView').hidden = view !== 'health';
   if (view === 'health') loadHealth();
@@ -10478,6 +10647,7 @@ document.getElementById('refreshBtn').addEventListener('click', async event => {
     // renderAdminView already refreshes drivers; do not fetch that roster twice.
     if (!document.getElementById('adminDispatchView').hidden) return await renderAdminView(true);
     const closed = !document.getElementById('completedDispatchView').hidden || (boardEodMode && !document.getElementById('laborDispatchView').hidden);
+    if (closed && driverLogs.showing) loadDriverLogs();
     await Promise.all([refreshAll(), loadProjectSchedules(), closed ? loadClosedJobs() : Promise.resolve()]);
   } finally { button.disabled = false; }
 });

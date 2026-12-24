@@ -3,6 +3,7 @@ import { db, ensureSchema } from './db.mjs';
 import { requireEnabledDriver } from '../../lib/driver-access.mjs';
 import { driverIdentityFromRequest, identityKeys } from '../../lib/driver-token.mjs';
 import { canUseDriverWorksheet, driverRoutePrefix, isDriverRouteShift, summarizeDay, worksheetDay, worksheetEditDays } from '../../lib/driver-worksheet.mjs';
+import { driverLogSlack, postDriverLog, receiptStore, saveReceipt } from '../../lib/driver-day-logs.mjs';
 import { errorResponse, json, readPayload } from '../../lib/http.mjs';
 import { pacificDay } from '../../lib/field-clock.mjs';
 import { StateError } from '../../lib/state.mjs';
@@ -139,6 +140,8 @@ export async function handleDriverWorksheet(request, dependencies) {
       const id = eventId('driver-receipt', identity, body.worksheetId, body.rowId, createHash('sha256').update(bytes).digest('hex'));
       const payload = { ...common, flow: 'driver_receipt', eventId: id, receiptId: id, rowId: body.rowId,
         fileName: `Driver receipt ${day} ${id.slice(-8)}.${fileExtension}`, mimeType, fileExtension, file_base64: bytes.toString('base64') };
+      // Our copy first: the receipt is safe even if Make is down.
+      await dependencies.storeReceipt?.({ id, workerKey: identity.driverKey, day, worksheetId: body.worksheetId, rowId: body.rowId, fileName: payload.fileName, mimeType, bytes });
       await dependencies.deliver(payload);
       if (!record) await dependencies.saveDay(identity, day, { worksheet_id: body.worksheetId, rows: [] });
       return json({ ok: true, eventId: payload.eventId });
@@ -171,14 +174,16 @@ export async function handleDriverWorksheet(request, dependencies) {
     const draftRows = body.rows.map(row => line(row, true));
     const sentAt = new Date().toISOString();
     await dependencies.saveDay(identity, day, { worksheet_id: body.worksheetId, rows: draftRows,
-      sent_at: sentAt, sent_hash: contentHash, sent_count: version, sent_event_id: payload.eventId });
+      sent_at: sentAt, sent_hash: contentHash, sent_count: version, sent_event_id: payload.eventId,
+      sent_log: { clockInAt: payload.clockInAt, clockOutAt: payload.clockOutAt, workedMinutes: payload.workedMinutes, shifts: payload.shifts, rows } });
+    dependencies.afterSend?.(identity, day);
     return json({ ok: true, eventId: payload.eventId, version, sentAt });
   } catch (error) { return errorResponse(error); }
 }
 
 async function deliver(payload) {
   const webhook = process.env.DRIVER_WORKSHEET_WEBHOOK_URL;
-  if (!webhook) throw new StateError('Driver worksheet delivery has not been configured.', 503);
+  if (!webhook) return; // Make is optional: the log and its receipts are kept on our server
   try {
     const response = await fetch(webhook, {
       method: 'POST', signal: AbortSignal.timeout(9000),
@@ -231,13 +236,14 @@ export const sqlDependencies = getSql => ({
         sent_at = coalesce(${patch.sent_at || null}::timestamptz, driver_worksheet_days.sent_at),
         sent_hash = coalesce(${patch.sent_hash || null}, driver_worksheet_days.sent_hash),
         sent_count = coalesce(${patch.sent_count ?? null}::int, driver_worksheet_days.sent_count),
-        sent_event_id = coalesce(${patch.sent_event_id || null}, driver_worksheet_days.sent_event_id)
+        sent_event_id = coalesce(${patch.sent_event_id || null}, driver_worksheet_days.sent_event_id),
+        sent_log = coalesce(${patch.sent_log ? sql.json(patch.sent_log) : null}::jsonb, driver_worksheet_days.sent_log)
       returning saved_at`;
     return row;
   },
 });
 
-export default request => handleDriverWorksheet(request, {
+export default (request, context) => handleDriverWorksheet(request, {
   identity: driverIdentityFromRequest,
   async authorize(identity) {
     const sql = db();
@@ -246,5 +252,12 @@ export default request => handleDriverWorksheet(request, {
     if (!await canUseDriverWorksheet(sql, identity)) throw new StateError('Only drivers can submit a worksheet.', 403);
   },
   ...sqlDependencies(db),
+  storeReceipt: async receipt => saveReceipt(db(), await receiptStore(), receipt),
+  // Slack runs after the driver has their answer. A failed post is shown, with Retry, under Completed > Driver logs.
+  afterSend(identity, day) {
+    const run = (async () => postDriverLog({ sql: db(), store: await receiptStore(), slack: driverLogSlack(), workerKey: identity.driverKey, day }))()
+      .catch(error => console.error('Driver log Slack post failed', error?.message));
+    context?.waitUntil?.(run);
+  },
   deliver
 });

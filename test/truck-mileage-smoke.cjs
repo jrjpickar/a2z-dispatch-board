@@ -70,7 +70,7 @@ const shot = (page, name) => process.env.SHOT_DIR ? page.screenshot({ path: path
     });
     await board.goto('https://a2z.test/');
     await board.waitForFunction(() => document.getElementById('whoamiText').textContent.includes('Test User'));
-    await board.click('#laborViewTab'); await board.click('#timeClockViewBtn'); await board.locator('[data-tc-job] > summary').click();
+    await board.click('#laborViewTab'); await board.click('#timeClockViewBtn'); await board.click('#tcExpandAll');
     await board.waitForFunction(() => document.querySelector('.tc-odo img')?.naturalWidth === 1600);
     assert.equal(await board.locator('.tc-odo').count(), 1); assert.equal(await board.getByText('No mileage photo').count(), 1, 'only the route shift without one says so');
     await shot(board, 'board-1-shift.png');

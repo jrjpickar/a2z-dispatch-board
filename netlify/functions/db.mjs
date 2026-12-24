@@ -276,6 +276,19 @@ async function createSchema(sql) {
     sent_at timestamptz, sent_hash text, sent_count integer not null default 0, sent_event_id text,
     primary key (worker_key, day)
   )`;
+  // Driver day logs (lib/driver-day-logs.mjs): the copy the driver sent, and where it is in Slack.
+  await sql`alter table driver_worksheet_days add column if not exists sent_log jsonb`;
+  await sql`alter table driver_worksheet_days add column if not exists slack jsonb`;
+  await sql`alter table driver_worksheet_days add column if not exists slack_hash text`;
+  await sql`alter table driver_worksheet_days add column if not exists slack_error text`;
+  await sql`alter table driver_worksheet_days add column if not exists slack_claimed_at timestamptz`;
+  await sql`create index if not exists driver_worksheet_days_day_idx on driver_worksheet_days (day desc)`;
+  // Receipt a driver uploaded for a trip. The file is in Netlify Blobs.
+  await sql`create table if not exists driver_receipts (
+    id text primary key, worker_key text not null, day text not null, worksheet_id text not null, row_id text not null,
+    file_name text not null, mime_type text not null, size_bytes integer not null, uploaded_at timestamptz not null default now()
+  )`;
+  await sql`create index if not exists driver_receipts_day_idx on driver_receipts (worker_key, day)`;
   // Truck mileage photo for a route clock in (lib/truck-mileage.mjs). The file is in Netlify Blobs.
   await sql`create table if not exists truck_mileage_photos (
     shift_id text primary key, worker_key text not null, worker_name text not null default '', job_id text not null,

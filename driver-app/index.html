@@ -240,6 +240,26 @@
   .install-banner p { margin: 0; flex: 1; }
   .install-banner button.install-go { background: var(--orange); color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
   .install-banner button.install-dismiss { background: none; border: none; color: var(--ink-soft); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px; }
+  .day-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 18px; display: grid; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+  .day-card h2 { margin: 0; font-size: 18px; }
+  .day-card .day-sub { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+  .day-card .link-btn { min-height: 44px; margin: 0; }
+  .sheet-scrim[hidden] { display: none; }
+  .trip-slot { margin: 0; padding: 0; border: 0; }
+  .trip-slot #worksheetRows > fieldset { margin: 0; padding: 0; border: 0; }
+  .trip-slot #worksheetRows > fieldset:not(.active), .trip-slot legend, .trip-slot [data-completed-stop],
+  .trip-slot [data-receipt="complete"], .trip-slot [data-receipt="edit"], .trip-slot fieldset:not(.trip-extra) [data-receipt="remove"] { display: none !important; }
+  .trip-slot [data-receipt="photo"], .trip-slot [data-receipt="file"] { flex: 1 1 140px; padding: 12px; border-radius: 10px; border: 1px dashed var(--orange); background: var(--orange-tint); color: var(--orange-dark); font: inherit; font-size: 14px; font-weight: 600; }
+  .trip-slot button:disabled { opacity: .55; }
+  .trip-item { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; margin-bottom: 10px; font-size: 14px; }
+  .trip-item > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .trip-item small { display: block; color: var(--ink-soft); }
+  .link-btn.trip-link { min-height: 44px; margin: 0; text-align: left; }
+  .trip-pick { display: grid; gap: 8px; }
+  .trip-pick button { min-height: 48px; text-align: left; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .trip-pick small { display: block; font-weight: 400; color: var(--ink-soft); }
+  .more-box { margin: 18px 0; }
+  .more-box > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--grey-dark); padding: 12px 2px; }
   .worksheet { margin: 12px 0; padding: 14px; background: var(--white, #fff); border: 1px solid var(--grey, #ddd); border-radius: 12px; }
   .worksheet [hidden] { display: none !important; }
   .worksheet summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
@@ -304,7 +324,6 @@
       <button type="button" id="refreshBtn">Refresh</button>
     </div>
     <button type="button" class="request-btn" id="requestBtn"></button>
-    <button type="button" class="request-btn" id="unscheduledBtn" hidden></button>
     <details class="worksheet" id="driverWorksheet" hidden>
       <summary data-ws-text="wsTitle"></summary>
       <form id="worksheetForm">
@@ -321,8 +340,28 @@
       </form>
     </details>
     <div id="routesList"></div>
+    <section id="tripBox" hidden>
+      <div class="section-label" data-ws-text="wsTripsT"></div>
+      <div id="tripList"></div>
+      <button type="button" class="request-btn" id="unscheduledBtn"></button>
+      <button type="button" class="request-btn" id="receiptBtn"></button>
+    </section>
+    <details class="more-box" id="moreBox" hidden>
+      <summary id="moreLabel"></summary>
+      <div id="moreItems"></div>
+    </details>
   </div>
 
+</div>
+
+<div class="sheet-scrim" id="tripSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tripT">
+    <div><h3 id="tripT"></h3><div class="sub" id="tripSub"></div></div>
+    <div class="worksheet trip-slot" id="tripSlot"></div>
+    <div class="err" id="tripErr" role="alert"></div>
+    <button type="button" class="btn-primary" id="tripSave"></button>
+    <button type="button" class="btn-ghost" id="tripCancel"></button>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -384,6 +423,9 @@
       myWeek: 'My Week', noJobDay: 'No job scheduled', dayOf: 'Day {n} of {t}', nightShift: 'Night shift', jobsCount: '{n} jobs',
       locOn: 'Location on', locNeed: 'Location needed', locOff: 'Location blocked', fixIt: 'Fix it',
       setupT: 'Location is required to clock in', setupB: 'A2Z records where you are when you tap Clock In or Clock Out, and while you are on the clock with the app open. Never off the clock.', setupBtn: 'Turn on location',
+      more: 'More', dayT: 'My day', dayNotIn: 'Not started', dayOn: 'Started {t} · {h}', dayDone: 'Day ended {t} · {h}', dayAgain: 'Clock in again',
+      dayNoRoute: 'No route for you today. Check with dispatch before you clock in.', dayForgot: 'You never clocked out on {d}. Clock out now, or start today and dispatch will see it.',
+      dayInOk: 'Day started at {t}.', dayOutOk: 'Day ended at {t}.', stopDrop: 'Drop off', stopPick: 'Pick up', stopSwap: 'Swap', stopDump: 'Dump', stopDelivery: 'Delivery', stopOther: 'Stop',
       milNote: "Take a photo of the truck's mileage to clock in.", milTake: 'Photo of mileage', milRetake: 'Retake', milReady: 'Mileage photo ready', milAlt: 'Photo of the truck mileage', milAgain: "Take a new photo of the truck's mileage, then clock in.",
       clockIn: 'Clock In', clockOut: 'Clock Out', locRequired: 'Location required', getting: 'Getting your location...', saving2: 'Saving...',
       notIn: 'Not clocked in yet', onSince: 'On the clock', outAt: 'Clocked out', otherOpen: 'You are clocked in at {a}. Clock out there first.',
@@ -450,6 +492,9 @@
       myWeek: 'Mi Semana', noJobDay: 'Sin trabajo programado', dayOf: 'Día {n} de {t}', nightShift: 'Turno de noche', jobsCount: '{n} trabajos',
       locOn: 'Ubicación activada', locNeed: 'Se necesita ubicación', locOff: 'Ubicación bloqueada', fixIt: 'Arreglar',
       setupT: 'Se requiere ubicación para marcar entrada', setupB: 'A2Z registra dónde estás cuando tocas Marcar Entrada o Marcar Salida, y mientras trabajas con la app abierta. Nunca fuera del horario.', setupBtn: 'Activar ubicación',
+      more: 'Más', dayT: 'Mi día', dayNotIn: 'Sin empezar', dayOn: 'Entrada {t} · {h}', dayDone: 'Salida {t} · {h}', dayAgain: 'Marcar entrada otra vez',
+      dayNoRoute: 'No tienes ruta hoy. Consulta con despacho antes de marcar entrada.', dayForgot: 'No marcaste salida el {d}. Marca salida ahora, o empieza hoy y despacho lo verá.',
+      dayInOk: 'Entrada marcada a las {t}.', dayOutOk: 'Salida marcada a las {t}.', stopDrop: 'Entrega', stopPick: 'Recogida', stopSwap: 'Cambio', stopDump: 'Vertedero', stopDelivery: 'Entrega', stopOther: 'Parada',
       milNote: 'Toma una foto del millaje del camión para marcar entrada.', milTake: 'Foto del millaje', milRetake: 'Repetir', milReady: 'Foto del millaje lista', milAlt: 'Foto del millaje del camión', milAgain: 'Toma una foto nueva del millaje del camión y marca entrada.',
       clockIn: 'Marcar Entrada', clockOut: 'Marcar Salida', locRequired: 'Se requiere ubicación', getting: 'Buscando tu ubicación...', saving2: 'Guardando...',
       notIn: 'Aún no marcas entrada', onSince: 'Trabajando', outAt: 'Salida marcada', otherOpen: 'Tienes entrada marcada en {a}. Marca salida allí primero.',
@@ -586,6 +631,10 @@
   }
 
   function formatSchedule(move) {
+    // A one-day route today only needs its hours: the list is already "My Routes".
+    if (move.scheduledDate === pacificDay(0) && move.scheduledTime && (!move.scheduledEndDate || move.scheduledEndDate === move.scheduledDate)) {
+      return [move.scheduledTime, move.scheduledEndTime].filter(Boolean).map(to12).join(' – ');
+    }
     return formatTimeRange(move.scheduledDate, move.scheduledTime, move.scheduledEndDate, move.scheduledEndTime);
   }
 
@@ -598,6 +647,8 @@
     return /assign/.test(status || '') ? 'assigned' : /schedul/.test(status || '') ? 'scheduled' : /request/.test(status || '') ? 'requested' : '';
   }
 
+  const STOP_TEXT = { drop_off: 'stopDrop', dropoff: 'stopDrop', pick_up: 'stopPick', pickup: 'stopPick', swap: 'stopSwap', dump: 'stopDump', delivery: 'stopDelivery', stop: 'stopOther' };
+  const stopLabel = type => STOP_TEXT[type || 'stop'] ? t(STOP_TEXT[type || 'stop']) : type;
   function stopRow(move, stop) {
     const done = !!stop.completedAt;
     const window = formatWindow(stop);
@@ -605,11 +656,13 @@
     return '<li class="stop ' + (done ? 'done' : '') + '" data-move-id="' + escapeHtml(move.moveId) + '" data-stop-id="' + escapeHtml(stop.id) + '">'
       + '<div class="stop-seq">' + (stop._seq) + '</div>'
       + '<div class="stop-body">'
-      + '<div class="stop-type">' + escapeHtml(stop.type || 'stop') + '</div>'
+      + '<div class="stop-type">' + escapeHtml(stopLabel(stop.type)) + '</div>'
       + '<div class="stop-address"><a href="' + link + '" target="_blank" rel="noopener">' + escapeHtml(stop.address) + ' ↗</a></div>'
       + (window ? '<div class="stop-window">' + escapeHtml(window) + '</div>' : '')
       + (stop.notes ? '<div class="stop-notes">' + escapeHtml(stop.notes) + '</div>' : '')
       + (done ? '<div class="stop-done-meta">' + escapeHtml(stop.completedBy ? t('completedBy', { name: stop.completedBy }) : t('completed')) + '</div>' : '')
+      + (done && lastData?.canLogWorksheet && worksheetState().shift && pacificDayOf(stop.completedAt) === pacificDay(0)
+        ? '<button type="button" class="link-btn trip-link" data-trip-stop>' + escapeHtml([ws('wsStopLink'), receiptStatus(rowById(stopRowId(move.moveId, stop.id))?.worksheetRow.receiptIds.length)].filter(Boolean).join(' · ')) + '</button>' : '')
       + '</div>'
       + '<button type="button" class="stop-toggle ' + (done ? 'mark-undo' : 'mark-done') + '" data-action="toggle">' + (done ? escapeHtml(t('undo')) : escapeHtml(t('markDone'))) + '</button>'
       + '</li>';
@@ -629,7 +682,6 @@
       + '</div></div>'
       + (move.notes ? '<div class="route-notes">' + escapeHtml(move.notes) + '</div>' : '')
       + '<ul class="stops">' + stops.map(s => stopRow(move, s)).join('') + '</ul>'
-      + (routeHasClock(move) ? clockBlock({ jobId: routeClockId(move) }) : '')
       + '</div>';
   }
 
@@ -692,16 +744,23 @@
 
   const DRIVER_ROUTE_PREFIX = 'driver-route:';
   const routeClockId = move => DRIVER_ROUTE_PREFIX + move.moveId;
-  const routeHasClock = move => {
-    if (clock.open?.jobId === routeClockId(move)) return true;
+  const isRouteClock = jobId => String(jobId || '').startsWith(DRIVER_ROUTE_PREFIX);
+  // Drivers clock in and out once, for the day. The server saves every driver shift on a
+  // route, so the day is saved on the first route scheduled today.
+  const isDriverView = () => lastData?.canLogWorksheet === true || isRouteClock(clock.open?.jobId);
+  function dayClockId() {
+    if (isRouteClock(clock.open?.jobId) && !shiftForgotten(clock.open)) return clock.open.jobId;
     const today = pacificDay(0);
-    return !!lastData?.canLogWorksheet && !!move.scheduledDate && move.scheduledDate <= today
-      && today <= (move.scheduledEndDate >= move.scheduledDate ? move.scheduledEndDate : move.scheduledDate);
-  };
+    const ids = lastData?.canLogWorksheet !== true ? [] : sortByDate(lastData.routes || []).filter(move => move.scheduledDate && move.scheduledDate <= today
+      && today <= (move.scheduledEndDate >= move.scheduledDate ? move.scheduledEndDate : move.scheduledDate)
+      && !/complete|cancel/i.test(move.status || '')).map(routeClockId);
+    return mileage && ids.includes(mileage.jobId) ? mileage.jobId : ids[0] || ''; // a photo already taken stays with its route
+  }
+  const shiftForgotten = shift => !!shift && Date.now() - Date.parse(shift.clockIn.at) >= 16 * 3600000;
 
   const worksheetText = {
     en: {
-      wsTitle: 'Driver worksheet', wsNeedShift: 'Clock in from an assigned route.', wsFinishShift: 'Saved all day. Clock out and sign off every route before sending.',
+      wsTitle: 'Driver worksheet', wsNeedShift: 'Clock in to start your day.', wsFinishShift: 'Saved all day. It is sent when you clock out for the day.', wsSentDay: 'Worksheet sent {n}', wsNotSent: 'Worksheet not sent. {n}', wsSendAgain: 'Send again',
       wsShiftReady: 'Clocked out. The worksheet is ready to send.', wsPayment: 'Dump fee payment method',
       wsDay: 'Today · {n}', wsSaving: 'Saving…', wsSaved: 'Saved {n}', wsSaveFail: 'Not saved yet. It will retry.',
       wsSentAt: 'Sent {n}. You can edit and send it again.', wsResend: 'Send update', wsWorked: 'Worked today: {n}',
@@ -715,11 +774,14 @@
       wsPending: 'Retry or discard each failed receipt before sending.',
       wsPhotoError: 'Could not open the photo. Try a JPG, PNG, WEBP or PDF up to 3.5 MB.',
       wsTooMany: 'This stop already has 20 receipts.',
-      wsUnscheduledBtn: 'Manually log unscheduled trip', wsUnscheduledRow: 'Unscheduled trip', wsRemoveTrip: 'Remove trip',
+      wsTripsT: 'Unscheduled trips', wsReceiptBtn: 'Upload receipt', wsPickT: 'Which trip is this receipt for?', wsNewTrip: 'New unscheduled trip',
+      wsTripSub: 'Fill in this trip and add the receipt.', wsSaveDone: 'Save and mark done', wsSaveTrip: 'Save trip', wsTripSaved: 'Trip saved.', wsCancel: 'Cancel', wsClose: 'Close', wsNoAddress: 'No address yet',
+      wsStopLink: 'Worksheet and receipt', wsLater: 'Stop marked done. Clock in, then add its worksheet and receipt.', wsWait: 'The worksheet is still loading. Try again.',
+      wsUnscheduledBtn: 'Log unscheduled trip', wsUnscheduledRow: 'Unscheduled trip', wsRemoveTrip: 'Remove trip',
       wsUnscheduledOnly: 'Unscheduled trip only. No clock in needed to send.', wsFull: 'The worksheet already has 30 stops.'
     },
     es: {
-      wsTitle: 'Registro del conductor', wsNeedShift: 'Marque entrada desde una ruta asignada.', wsFinishShift: 'Se guarda todo el día. Marque salida y firme cada ruta antes de enviar.',
+      wsTitle: 'Registro del conductor', wsNeedShift: 'Marque entrada para empezar el día.', wsFinishShift: 'Se guarda todo el día. Se envía cuando marca la salida del día.', wsSentDay: 'Registro enviado {n}', wsNotSent: 'Registro no enviado. {n}', wsSendAgain: 'Enviar otra vez',
       wsShiftReady: 'Salida registrada. Puede enviar el registro.', wsPayment: 'Método de pago del vertedero',
       wsDay: 'Hoy · {n}', wsSaving: 'Guardando…', wsSaved: 'Guardado {n}', wsSaveFail: 'Aún no se guardó. Se reintentará.',
       wsSentAt: 'Enviado {n}. Puede editarlo y enviarlo otra vez.', wsResend: 'Enviar cambios', wsWorked: 'Tiempo trabajado: {n}',
@@ -733,6 +795,9 @@
       wsPending: 'Reintente o descarte cada recibo fallido antes de enviar.',
       wsPhotoError: 'No se pudo abrir la foto. Pruebe un JPG, PNG, WEBP o PDF de hasta 3.5 MB.',
       wsTooMany: 'Esta parada ya tiene 20 recibos.',
+      wsTripsT: 'Viajes no programados', wsReceiptBtn: 'Subir recibo', wsPickT: '¿De qué viaje es este recibo?', wsNewTrip: 'Nuevo viaje no programado',
+      wsTripSub: 'Complete los datos de este viaje y agregue el recibo.', wsSaveDone: 'Guardar y marcar hecho', wsSaveTrip: 'Guardar viaje', wsTripSaved: 'Viaje guardado.', wsCancel: 'Cancelar', wsClose: 'Cerrar', wsNoAddress: 'Sin dirección',
+      wsStopLink: 'Registro y recibo', wsLater: 'Parada marcada como hecha. Marque entrada y luego agregue el registro y el recibo.', wsWait: 'El registro aún se está cargando. Intente otra vez.',
       wsUnscheduledBtn: 'Registrar viaje no programado', wsUnscheduledRow: 'Viaje no programado', wsRemoveTrip: 'Quitar viaje',
       wsUnscheduledOnly: 'Solo viaje no programado. No necesita marcar entrada para enviar.', wsFull: 'El registro ya tiene 30 paradas.'
     }
@@ -780,6 +845,7 @@
     try {
       const data = await api('/api/driver-worksheet?' + new URLSearchParams({ day }), { method: 'GET', timeoutMs: 20000 });
       const newDay = !wsDay || wsDay.day !== data.day;
+      if (!newDay && wsDay.sentAt && !(data.sentAt >= wsDay.sentAt)) { data.sentAt = wsDay.sentAt; data.sentVersion = wsDay.sentVersion; } // sent while this was loading
       wsDay = data; wsDayKey = key;
       // Fill the form from the saved day the first time (or a new day), never over unsaved typing.
       if (newDay && !wsDirty) {
@@ -789,11 +855,12 @@
       // Typed before the saved day loaded: keep the typing, saved under the day's worksheet.
       else if (newDay && data.worksheetId && data.worksheetId !== worksheetId
         && ![...worksheetRows.children].some(row => row.worksheetRow.receiptIds.length || row.worksheetRow.file)) worksheetId = data.worksheetId;
+      redraw(); // stops show their worksheet now
       if (data.sentAt) $('worksheetStatus').textContent = ws('wsSentAt', wsTime(data.sentAt));
       else if (data.savedAt && !wsDirty) $('worksheetStatus').textContent = ws('wsSaved', wsTime(data.savedAt));
     } catch (error) {
       if (error.status === 401) return goToLogin(t('sessionEnded'));
-    } finally { wsLoading = false; updateWorksheetRows(); }
+    } finally { wsLoading = false; updateWorksheetRows(); autoSendWorksheet(); }
   }
   function scheduleWorksheetSave() {
     wsDirty = true;
@@ -820,10 +887,12 @@
   }
   const ws = (key, n) => worksheetText[currentLang][key].replace('{n}', n ?? '');
   function translateWorksheet() {
-    worksheet.querySelectorAll('[data-ws-text]').forEach(el => { el.textContent = ws(el.dataset.wsText); });
+    document.querySelectorAll('[data-ws-text]').forEach(el => { el.textContent = ws(el.dataset.wsText); });
     $('unscheduledBtn').innerHTML = ICON_PLUS + escapeHtml(ws('wsUnscheduledBtn'));
+    $('receiptBtn').innerHTML = ICON_CAM + escapeHtml(ws('wsReceiptBtn'));
   }
   function resetWorksheet(savedId) {
+    hideTrip();
     worksheetSession = {};
     worksheetId = savedId || crypto.randomUUID();
     worksheetForm.reset();
@@ -895,7 +964,9 @@
     submit.textContent = ws(wsDay?.sentAt ? 'wsResend' : 'wsSend');
     $('worksheetAdd').disabled = rows.length >= 30;
     // Wait for the saved day, so a new trip never replaces stops saved earlier.
-    $('unscheduledBtn').disabled = wsDay?.day !== pacificDay(0);
+    $('unscheduledBtn').disabled = $('receiptBtn').disabled = wsDay?.day !== pacificDay(0);
+    if (trip) $('tripSave').disabled = !!trip.row.worksheetRow.file;
+    renderTrips();
     rows.forEach(row => {
       const { file, uploading, receiptIds, unscheduled } = row.worksheetRow;
       row.querySelector('[data-receipt="complete"]').disabled = !!file;
@@ -974,24 +1045,160 @@
     summary.hidden = false;
     const edit = row.querySelector('[data-receipt="edit"]');
     edit.hidden = false;
-    if (!restoring) { edit.focus(); scheduleWorksheetSave(); }
+    if (!restoring) { if (!trip) edit.focus(); scheduleWorksheetSave(); }
   }
 
   $('worksheetAdd').addEventListener('click', () => { addWorksheetRow(); scheduleWorksheetSave(); });
-  // A drop off dispatch never scheduled: an extra row on today's worksheet, no route clock in needed.
-  $('unscheduledBtn').addEventListener('click', () => {
-    const rows = [...worksheetRows.children];
-    const only = rows.length === 1 ? rows[0] : null;
-    const blank = only && !only.worksheetRow.unscheduled && !only.worksheetRow.file && !only.worksheetRow.receiptIds.length
-      && [...only.querySelectorAll('[name]')].every(field => !field.value.trim());
-    if (rows.length >= 30) return showToast(ws('wsFull'), true);
-    if (blank) only.remove();
+  function openWorksheetRow(row) {
+    row.querySelector('.worksheet-grid').hidden = false;
+    row.querySelector('.worksheet-actions').hidden = false;
+    row.querySelector('[role=status]:not([data-completed-stop])').hidden = false;
+    row.querySelector('[data-completed-stop]').hidden = true;
+    row.querySelector('[data-receipt="edit"]').hidden = true;
+  }
+  const rowById = id => [...worksheetRows.children].find(row => row.worksheetRow.id === id);
+  const rowField = (row, name) => row.querySelector('[name=' + name + ']').value.trim();
+  function dropBlankRows() {
+    [...worksheetRows.children].forEach(row => {
+      if (!row.worksheetRow.unscheduled && !row.worksheetRow.file && !row.worksheetRow.receiptIds.length
+        && [...row.querySelectorAll('[name]')].every(field => !field.value.trim())) row.remove();
+    });
+  }
+
+  // ----- One trip at a time: the worksheet row for a stop, or for an unscheduled trip, in its
+  // own window. It is the same row the day's worksheet has (the rows move in and back out), so
+  // autosave, receipts and Send work the same.
+  let trip = null; // { row, isNew, wasDone, mark: { moveId, stopId } | null }
+  // The same stop on the same day always gets the same row ID, on any phone.
+  function stopRowId(moveId, stopId) {
+    const text = JSON.stringify([pacificDay(0), moveId, stopId]);
+    let hex = '';
+    for (let part = 0; part < 4; part++) {
+      let h = 0x811c9dc5 ^ (part * 0x9e3779b1);
+      for (const c of text) { h = Math.imul(h ^ c.codePointAt(0), 0x01000193); h ^= h >>> 15; }
+      h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h ^= h >>> 13;
+      hex += (h >>> 0).toString(16).padStart(8, '0');
+    }
+    return [hex.slice(0, 8), hex.slice(8, 12), '8' + hex.slice(13, 16), 'a' + hex.slice(17, 20), hex.slice(20)].join('-');
+  }
+  const ROW_ACTION = { drop_off: 'drop_off', dropoff: 'drop_off', delivery: 'drop_off', swap: 'swap', pick_up: 'pick_up', pickup: 'pick_up' };
+  const worksheetLoaded = () => wsDay?.day === pacificDay(0);
+  function showTrip(row, options) {
+    closeSheet();
+    trip = { row, isNew: false, mark: null, ...options, wasDone: !row.querySelector('[data-completed-stop]').hidden };
+    openWorksheetRow(row);
+    [...worksheetRows.children].forEach(el => el.classList.toggle('active', el === row));
+    row.classList.toggle('trip-extra', row.worksheetRow.unscheduled);
+    $('tripSlot').append(worksheetRows);
+    $('tripT').textContent = trip.title || ws('wsUnscheduledRow');
+    $('tripSub').textContent = ws('wsTripSub');
+    $('tripErr').textContent = '';
+    $('tripSave').textContent = ws(trip.mark ? 'wsSaveDone' : 'wsSaveTrip');
+    $('tripCancel').textContent = ws(trip.isNew ? 'wsCancel' : 'wsClose');
+    $('tripSheet').hidden = false;
+    $('tripSheet').firstElementChild.scrollTop = 0;
+    updateWorksheetRows();
+    if (options.receipt) row.querySelector('[data-receipt="file"]').click();
+    else if (!rowField(row, 'address')) row.querySelector('[name=address]').focus();
+    else $('tripSave').focus({ preventScroll: true });
+  }
+  function hideTrip() {
+    if (!trip) return;
+    trip = null;
+    $('tripSheet').hidden = true;
+    worksheetForm.querySelector('.worksheet-actions:last-child').before(worksheetRows);
+  }
+  function cancelTrip() {
+    if (!trip) return;
+    const { row, isNew, wasDone } = trip;
+    if (row.worksheetRow.file) { $('tripErr').textContent = ws(row.worksheetRow.uploading ? 'wsUploading' : 'wsPending'); return; }
+    hideTrip();
+    if (isNew && !row.worksheetRow.receiptIds.length) {
+      row.remove();
+      if (!worksheetRows.children.length) addWorksheetRow();
+      if (wsDirty || wsDay?.savedAt) scheduleWorksheetSave();
+    } else if (wasDone) { completeWorksheetRow(row, true); // changes typed before Close are kept
+      if (wsDirty && worksheetState().ready) setWorksheetDue(pacificDay(0)); if (wsDirty) scheduleWorksheetSave(); }
+    updateWorksheetRows(); redraw(); autoSendWorksheet();
+  }
+  function openStopTrip(moveId, stopId, options) {
+    const move = (lastData.routes || []).find(x => x.moveId === moveId), stop = move?.stops?.find(x => x.id === stopId);
+    if (!stop) return false;
+    const id = stopRowId(moveId, stopId);
+    let row = rowById(id);
+    const isNew = !row;
+    if (isNew) {
+      dropBlankRows();
+      if (worksheetRows.children.length >= 30) { showToast(ws('wsFull'), true); return false; }
+      addWorksheetRow({ id, address: (stop.address || '').slice(0, 200), customer: (move.clientName || '').slice(0, 120), containerType: (move.equipment || '').slice(0, 50), action: ROW_ACTION[stop.type] || '' });
+      row = rowById(id);
+    }
+    showTrip(row, { isNew, title: stopLabel(stop.type) + ' · ' + (stop.address || move.clientName || ''), ...options });
+    return true;
+  }
+  // A drop off dispatch never scheduled: an extra row on today's worksheet, no clock in needed.
+  function openNewTrip(options) {
+    dropBlankRows();
+    if (worksheetRows.children.length >= 30) return showToast(ws('wsFull'), true);
     addWorksheetRow({ id: crypto.randomUUID(), action: 'drop_off', unscheduled: true });
-    scheduleWorksheetSave();
-    worksheet.open = true;
-    const row = worksheetRows.lastElementChild;
-    row.scrollIntoView({ block: 'start' });
-    row.querySelector('[name=address]').focus({ preventScroll: true });
+    showTrip(worksheetRows.lastElementChild, { isNew: true, ...options });
+  }
+  function renderTrips() {
+    const list = $('tripList');
+    list.innerHTML = [...worksheetRows.children].filter(row => row.worksheetRow.unscheduled && row !== (trip?.isNew ? trip.row : null)).map(row =>
+      '<div class="trip-item"><div><b>' + escapeHtml(rowField(row, 'address') || ws('wsNoAddress')) + '</b><small>' + escapeHtml(receiptStatus(row.worksheetRow.receiptIds.length)) + '</small></div>'
+      + '<button type="button" class="link-btn trip-link" data-trip-row="' + escapeHtml(row.worksheetRow.id) + '">' + escapeHtml(ws('wsStopLink')) + '</button></div>').join('');
+  }
+  async function markStop(moveId, stopId, completed) {
+    await api('/api/driver-stop-action', { method: 'POST', body: JSON.stringify({ moveId, stopId, completed, requestId: createRequestId() }) });
+  }
+  $('tripSave').addEventListener('click', async () => {
+    if (!trip) return;
+    const current = trip, { row, mark } = current, err = $('tripErr');
+    err.textContent = '';
+    if (row.worksheetRow.file) { err.textContent = ws('wsPending'); return; }
+    completeWorksheetRow(row);
+    if (row.querySelector('[data-completed-stop]').hidden) return; // a field needs fixing, the browser says which
+    $('tripSave').disabled = $('tripCancel').disabled = true;
+    try {
+      if (mark) await markStop(mark.moveId, mark.stopId, true);
+      clearTimeout(wsSaveTimer); saveWorksheetDraft(); // retries on its own if there is no signal
+      if (trip === current) hideTrip();
+      if (worksheetState().ready) { setWorksheetDue(pacificDay(0)); autoSendWorksheet(); }
+      showToast(mark ? t('stopMarkedDone') : ws('wsTripSaved'));
+      if (mark) await loadMoves(false); else redraw();
+    } catch (error) {
+      if (error.status === 401) return goToLogin(t('sessionEnded'));
+      if (trip !== current) return;
+      openWorksheetRow(row);
+      err.textContent = error.status === 409 ? t('conflict') : error.message;
+      if (error.status === 409) await loadMoves(false);
+    } finally { $('tripSave').disabled = $('tripCancel').disabled = false; updateWorksheetRows(); }
+  });
+  $('tripCancel').addEventListener('click', cancelTrip);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && trip && !$('tripCancel').disabled) cancelTrip(); });
+  $('unscheduledBtn').addEventListener('click', () => openNewTrip());
+  $('tripList').addEventListener('click', event => {
+    const row = rowById(event.target.closest('[data-trip-row]')?.dataset.tripRow);
+    if (row) showTrip(row, {});
+  });
+  // A receipt always belongs to a trip, so ask which one first. Then the phone's photo / file picker opens.
+  $('receiptBtn').addEventListener('click', () => {
+    const picks = [];
+    if (worksheetState().shift) sortByDate(lastData?.routes || []).filter(move => !move.scheduledDate || move.scheduledDate <= pacificDay(0)).forEach(move => (move.stops || []).forEach(stop => {
+      if (stop.completedAt && pacificDayOf(stop.completedAt) !== pacificDay(0)) return;
+      picks.push({ label: stopLabel(stop.type) + ' · ' + stop.address, note: move.clientName, open: () => openStopTrip(move.moveId, stop.id, { receipt: true }) });
+    }));
+    [...worksheetRows.children].filter(row => row.worksheetRow.unscheduled).forEach(row =>
+      picks.push({ label: rowField(row, 'address') || ws('wsNoAddress'), note: ws('wsUnscheduledRow'), open: () => showTrip(row, { receipt: true }) }));
+    picks.push({ label: ws('wsNewTrip'), note: '', open: () => openNewTrip({ receipt: true }) });
+    const el = sheet('<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pickT"><h3 id="pickT">' + escapeHtml(ws('wsPickT')) + '</h3><div class="trip-pick">'
+      + picks.map((pick, i) => '<button type="button" data-pick="' + i + '">' + escapeHtml(pick.label) + (pick.note ? '<small>' + escapeHtml(pick.note) + '</small>' : '') + '</button>').join('')
+      + '</div><button type="button" class="btn-ghost" data-pick="cancel">' + escapeHtml(ws('wsCancel')) + '</button></div>');
+    el.addEventListener('click', event => {
+      const pick = event.target.closest('[data-pick]')?.dataset.pick;
+      if (pick === 'cancel') closeSheet(); else if (pick !== undefined) picks[pick].open();
+    });
   });
   worksheetRows.addEventListener('click', event => {
     const button = event.target.closest('[data-receipt]');
@@ -1000,13 +1207,11 @@
     const action = button.dataset.receipt;
     if (action === 'complete') completeWorksheetRow(row);
     else if (action === 'edit') {
-      row.querySelector('.worksheet-grid').hidden = false;
-      row.querySelector('.worksheet-actions').hidden = false;
-      row.querySelector('[role=status]:not([data-completed-stop])').hidden = false;
-      button.hidden = true;
+      openWorksheetRow(row);
       row.querySelector('[name=containerType]').focus();
       scheduleWorksheetSave();
     } else if (action === 'remove') {
+      hideTrip();
       row.remove();
       if (!worksheetRows.children.length) addWorksheetRow();
       updateWorksheetRows(); scheduleWorksheetSave();
@@ -1027,52 +1232,104 @@
     input.value = '';
     sendWorksheetReceipt(row);
   });
-  worksheetForm.addEventListener('input', event => {
+  worksheetRows.addEventListener('input', event => {
     const row = event.target.closest('#worksheetRows > fieldset');
     if (row && event.target.name === 'dumpFee') row.querySelector('[name=paymentMethod]').required = Number(event.target.value) > 0;
     if (row && event.target.name) scheduleWorksheetSave();
   });
-  worksheetForm.addEventListener('change', event => {
+  worksheetRows.addEventListener('change', event => {
     if (event.target.closest('#worksheetRows > fieldset') && event.target.name) scheduleWorksheetSave();
   });
   // Leaving the app: save what is typed right away.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && wsDirty) { clearTimeout(wsSaveTimer); saveWorksheetDraft(); } });
-  worksheetForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const status = $('worksheetStatus');
-    if (!worksheetState().ready) return;
-    const rows = [...worksheetRows.children];
-    if (rows.some(row => row.worksheetRow.file)) { status.textContent = ws('wsPending'); return; }
-    const session = worksheetSession;
+  // ----- Sending: the worksheet goes to Make by itself when the day is clocked out, and again
+  // when a trip is saved after that. The due day is remembered on the phone until Make has it.
+  const WS_DUE_KEY = 'a2zWorksheetDue';
+  let wsSend = { busy: false, error: '', retry: false }, wsDueSeq = 0;
+  // Kept with the driver's name: another driver on the same phone never sends it.
+  const wsDueDay = () => { try { const [day, name] = (localStorage.getItem(WS_DUE_KEY) || '').split('|'); return name === (localStorage.getItem(NAME_KEY) || '') ? day : ''; } catch (e) { return ''; } };
+  function setWorksheetDue(day) {
+    wsDueSeq++;
+    try { if (day) localStorage.setItem(WS_DUE_KEY, day + '|' + (localStorage.getItem(NAME_KEY) || '')); else localStorage.removeItem(WS_DUE_KEY); } catch (e) { /* private mode */ }
+  }
+  const canRetrySend = error => error.network || error.status >= 500;
+  async function sendWorksheet() {
+    if (wsSend.busy || !worksheetState().ready) return;
+    const status = $('worksheetStatus'), day = pacificDay(0), session = worksheetSession, seq = wsDueSeq;
+    if ([...worksheetRows.children].some(row => row.worksheetRow.file)) {
+      wsSend = { busy: false, error: ws('wsPending'), retry: false };
+      status.textContent = ws('wsPending'); redraw(); return;
+    }
     clearTimeout(wsSaveTimer);
-    const body = { worksheetId, day: pacificDay(0), rows: worksheetLines(true) };
+    const body = { worksheetId, day, rows: worksheetLines(true) };
+    wsDirty = false; // typing while this is on its way marks it again
+    wsSend = { busy: true, error: '', retry: false };
     $('worksheetFields').disabled = true;
     status.textContent = ws('wsSending');
+    redraw();
     try {
       const result = await api('/api/driver-worksheet', { method: 'POST', body: JSON.stringify(body), timeoutMs: 25000 });
       if (session !== worksheetSession) return;
-      wsDirty = false;
       wsDay = { ...(wsDay || {}), sentAt: result.sentAt, sentVersion: result.version };
       status.textContent = ws('wsSent') + ' ' + ws('wsSentAt', wsTime(result.sentAt));
-      updateWorksheetRows();
+      if (seq === wsDueSeq) setWorksheetDue('');
     } catch (error) {
       if (session !== worksheetSession) return;
       if (error.status === 401) return goToLogin(t('sessionEnded'));
-      status.textContent = error.message;
+      wsSend.error = status.textContent = error.message; wsSend.retry = canRetrySend(error);
+      scheduleWorksheetSave();
     } finally {
-      if (session === worksheetSession) $('worksheetFields').disabled = false;
+      wsSend.busy = false;
+      if (session === worksheetSession) {
+        $('worksheetFields').disabled = false;
+        updateWorksheetRows(); redraw();
+        if (seq !== wsDueSeq && wsDueDay() && !wsSend.error) autoSendWorksheet(); // saved again while sending
+      }
     }
-  });
+  }
+  function autoSendWorksheet() {
+    const state = worksheetState();
+    if (wsLoading || wsSend.busy || trip || !worksheetLoaded() || !state.ready) return;
+    if (wsDay.sentAt && wsDueDay() !== pacificDay(0)) return;
+    // With no clock out to say the day is finished, only trips the driver saved are sent.
+    if (state.manualOnly && [...worksheetRows.children].some(row => row.querySelector('[data-completed-stop]').hidden)) return;
+    dropBlankRows();
+    if (!worksheetRows.children.length) { addWorksheetRow(); setWorksheetDue(''); return; } // nothing logged today
+    sendWorksheet();
+  }
+  // A day that ended with no signal (or Make down) and is now over: send what the server has saved.
+  let wsPastBusy = false;
+  async function sendPastWorksheet() {
+    const day = wsDueDay();
+    if (!day || day >= pacificDay(0) || wsPastBusy) return;
+    wsPastBusy = true;
+    try {
+      const past = await api('/api/driver-worksheet?' + new URLSearchParams({ day }), { method: 'GET', timeoutMs: 20000 });
+      const rows = past.rows.filter(row => row.address || row.customer || row.containerType || row.receiptIds?.length);
+      if (rows.length) await api('/api/driver-worksheet', { method: 'POST', timeoutMs: 25000, body: JSON.stringify({ worksheetId: past.worksheetId, day, rows }) });
+      if (wsDueDay() === day) setWorksheetDue('');
+    } catch (error) {
+      if (error.status === 401) return goToLogin(t('sessionEnded'));
+      if (!canRetrySend(error)) { if (wsDueDay() === day) setWorksheetDue(''); showToast(day + ' · ' + ws('wsNotSent', error.message), true); }
+    } finally { wsPastBusy = false; }
+  }
+  worksheetForm.addEventListener('submit', event => { event.preventDefault(); sendWorksheet(); });
 
   function renderData(data) {
     lastData = data;
     worksheet.hidden = data.canLogWorksheet !== true;
-    $('unscheduledBtn').hidden = worksheet.hidden;
+    $('tripBox').hidden = worksheet.hidden;
     if (!worksheet.hidden) {
       if (!worksheetId) resetWorksheet();
       updateWorksheetRows();
       loadWorksheetDay();
     }
+    const driver = isDriverView();
+    // A driver's screen is the day clock and the routes. Everything else waits under More.
+    const extras = [$('requestBtn'), worksheet];
+    if (driver && worksheet.parentNode !== $('moreItems')) $('moreItems').append(...extras);
+    else if (!driver && worksheet.parentNode === $('moreItems')) routesList.before(...extras);
+    $('moreBox').hidden = !driver;
     const routes = data.routes || [], jobs = data.jobs || [];
     const today = pacificDay(0);
     // The worker's week: today and the next 6 days. A job that runs several days shows on each day.
@@ -1087,13 +1344,14 @@
     const todayJobs = sortByDate(jobs.filter(j => jobIsToday(j, today)));
     const laterJobs = sortByDate(jobs.filter(j => !jobIsToday(j, today) && !inWeek.has(j.jobId)));
     const open = clock.open;
-    const orphan = open && !todayJobs.some(j => j.jobId === open.jobId) && !routes.some(move => routeClockId(move) === open.jobId);
-    if (!routes.length && !jobs.length && !open) {
+    const orphan = open && !isRouteClock(open.jobId) && !todayJobs.some(j => j.jobId === open.jobId);
+    if (!routes.length && !jobs.length && !open && !driver) {
       routesList.innerHTML = '<div class="empty-state">' + escapeHtml(t('emptyState')) + '</div>';
       return;
     }
     let html = '';
-    if (todayJobs.length || open || routes.some(routeHasClock)) html += locationTop(!open);
+    if (todayJobs.length || open || dayClockId()) html += locationTop(!open, driver);
+    if (driver) html += dayCard();
     if (jobs.length) html += weekStrip(week, byDay, today);
     if (orphan) html += '<div class="section-label">' + escapeHtml(t('today')) + '</div>' + jobCard({ jobId: open.jobId, jobAddress: open.jobAddress, clientName: open.clientName }, { today: true });
     let weekHtml = '';
@@ -1135,6 +1393,7 @@
       }
       const data = feed.value;
       renderData(data);
+      if (data.canLogWorksheet) { sendPastWorksheet(); if (wsSend.retry) autoSendWorksheet(); }
       syncLiveLocation();
       warmLocation();
       updatedLabel.textContent = t('updated', { time: new Date().toLocaleTimeString([], { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' }) });
@@ -1247,7 +1506,7 @@
   function warmLocation() {
     if (permState !== 'granted' || Date.now() - warmedAt < 120000 || !lastData) return;
     const today = pacificDay(0);
-    if (!clock.open && !(lastData.jobs || []).some(j => jobIsToday(j, today))) return;
+    if (!clock.open && !dayClockId() && !(lastData.jobs || []).some(j => jobIsToday(j, today))) return;
     warmedAt = Date.now();
     getPosition().catch(() => {});
   }
@@ -1257,16 +1516,16 @@
     return 2 * R * Math.asin(Math.sqrt(h));
   }
 
-  function locationTop(showSetup) {
+  function locationTop(showSetup, problemsOnly) {
     const pill = permState === 'granted' ? ['on', t('locOn')] : permState === 'denied' ? ['off', t('locOff')] : ['need', t('locNeed')];
-    return '<div class="loc-pill ' + pill[0] + '"><i></i><span>' + escapeHtml(pill[1]) + '</span>'
-      + (permState === 'denied' ? '<button type="button" class="link-btn" data-clock="fix">' + escapeHtml(t('fixIt')) + '</button>' : '') + '</div>'
+    return (problemsOnly && permState !== 'denied' ? '' : '<div class="loc-pill ' + pill[0] + '"><i></i><span>' + escapeHtml(pill[1]) + '</span>'
+      + (permState === 'denied' ? '<button type="button" class="link-btn" data-clock="fix">' + escapeHtml(t('fixIt')) + '</button>' : '') + '</div>')
       + (showSetup && permState === 'prompt' ? '<div class="setup-card"><h2>' + escapeHtml(t('setupT')) + '</h2><p>' + escapeHtml(t('setupB')) + '</p><button type="button" class="btn-primary" data-clock="setup">' + escapeHtml(t('setupBtn')) + '</button></div>' : '');
   }
-  // Driver routes need a photo of the truck's mileage before Clock In (POST /api/truck-mileage).
+  // Drivers need a photo of the truck's mileage before Clock In (POST /api/truck-mileage).
   // The photo goes up with the same requestId as the clock in. It stays ready through a retry.
   const ICON_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
-  const needsMileage = jobId => String(jobId).startsWith(DRIVER_ROUTE_PREFIX);
+  const needsMileage = isRouteClock;
   let mileage = null; // { jobId, file, url, sent }
   function clearMileage() { if (mileage) URL.revokeObjectURL(mileage.url); mileage = null; }
   // One input outside the route list: the list redraws while the camera is open.
@@ -1310,16 +1569,46 @@
     else if (permState === 'denied') btn = '<button type="button" class="clock-btn locked" data-clock="fix">' + ICON_LOCK + escapeHtml(t('locRequired')) + '</button>';
     else if (open && !mine) btn = '<div class="clock-note">' + escapeHtml(t('forgotOut', { a: open.jobAddress || '' })) + '</div><button type="button" class="clock-btn in" data-clock="in" data-job="' + escapeHtml(job.jobId) + '">' + ICON_PIN + escapeHtml(t('clockIn')) + '</button>';
     else btn = '<button type="button" class="clock-btn ' + (mine ? 'out' : 'in') + '" data-clock="' + (mine ? 'out' : 'in') + '" data-job="' + escapeHtml(job.jobId) + '">' + ICON_PIN + escapeHtml(mine ? t('clockOut') : t('clockIn')) + '</button>';
-    if (!mine && needsMileage(job.jobId) && clockBusy !== job.jobId && permState !== 'denied' && (!open || forgotten)) {
-      if (mileage && mileage.jobId === job.jobId) btn = '<div class="clock-photo"><img src="' + mileage.url + '" alt="' + escapeHtml(t('milAlt')) + '"><span>' + escapeHtml(t('milReady')) + '</span><button type="button" class="link-btn" data-clock="mileage" data-job="' + escapeHtml(job.jobId) + '">' + escapeHtml(t('milRetake')) + '</button></div>' + btn;
-      else btn = (forgotten ? '<div class="clock-note">' + escapeHtml(t('forgotOut', { a: open.jobAddress || '' })) + '</div>' : '')
-        + '<div class="clock-note">' + escapeHtml(t('milNote')) + '</div><button type="button" class="clock-btn in" data-clock="mileage" data-job="' + escapeHtml(job.jobId) + '">' + ICON_CAM + escapeHtml(t('milTake')) + '</button>';
-    }
-    const live = mine ? (document.visibilityState === 'visible' && permState !== 'denied'
-      ? '<div class="clock-live"><span class="dot"></span>' + escapeHtml(t('liveOn', { t: fmtTime(open.lastAt || open.clockIn.at) })) + '</div>'
-      : '<div class="clock-live paused"><span class="dot"></span>' + escapeHtml(t('livePaused')) + '</div>') : '';
+    const live = mine ? liveLine(open) : '';
     const msg = clockMsg && clockMsg.jobId === job.jobId ? '<div class="clock-msg ' + clockMsg.tone + '" role="status">' + escapeHtml(clockMsg.text) + '</div>' : '';
     return '<div class="clock"><div class="clock-state">' + state + '</div>' + live + btn + msg + '</div>';
+  }
+
+  function liveLine(open) {
+    return document.visibilityState === 'visible' && permState !== 'denied'
+      ? '<div class="clock-live"><span class="dot"></span>' + escapeHtml(t('liveOn', { t: fmtTime(open.lastAt || open.clockIn.at) })) + '</div>'
+      : '<div class="clock-live paused"><span class="dot"></span>' + escapeHtml(t('livePaused')) + '</div>';
+  }
+
+  // The driver's one clock: Clock In starts the day, Clock Out ends it.
+  function dayCard() {
+    const open = clock.open, on = open && isRouteClock(open.jobId) ? open : null, forgotten = shiftForgotten(on);
+    const id = dayClockId(), today = pacificDay(0);
+    const past = (clock.recent || []).filter(s => isRouteClock(s.jobId) && s.clockOut && !s.summary?.auto && pacificDayOf(s.clockIn.at) === today);
+    const worked = past.reduce((sum, s) => sum + Date.parse(s.clockOut.at) - Date.parse(s.clockIn.at), 0);
+    const button = (what, cls, icon, text, jobId) => '<button type="button" class="' + cls + '" data-clock="' + what + '"' + (jobId ? ' data-job="' + escapeHtml(jobId) + '"' : '') + '>' + icon + escapeHtml(text) + '</button>';
+    const locked = () => button('fix', 'clock-btn locked', ICON_LOCK, t('locRequired'));
+    const start = () => {
+      if (permState === 'denied') return locked();
+      if (mileage && mileage.jobId === id) return '<div class="clock-photo"><img src="' + mileage.url + '" alt="' + escapeHtml(t('milAlt')) + '"><span>' + escapeHtml(t('milReady')) + '</span>'
+        + button('mileage', 'link-btn', '', t('milRetake'), id) + '</div>' + button('in', 'clock-btn in', ICON_PIN, t('clockIn'), id);
+      return '<div class="clock-note">' + escapeHtml(t('milNote')) + '</div>' + button('mileage', 'clock-btn in', ICON_CAM, t('milTake'), id);
+    };
+    let sub = t('dayNotIn'), body;
+    if (on && !forgotten) sub = t('dayOn', { t: fmtTime(on.clockIn.at), h: hm(worked + Date.now() - Date.parse(on.clockIn.at)) });
+    else if (past.length) sub = t('dayDone', { t: fmtTime(past.reduce((last, s) => s.clockOut.at > last ? s.clockOut.at : last, '')), h: hm(worked) });
+    if (isRouteClock(clockBusy)) body = '<button type="button" class="clock-btn ' + (on && clockBusy === on.jobId ? 'out' : 'in') + '" disabled><span class="clock-spin"></span>' + escapeHtml(t('getting')) + '</button>';
+    else if (on) body = (forgotten ? '<div class="clock-note">' + escapeHtml(t('dayForgot', { d: dayHead(pacificDayOf(on.clockIn.at)) })) + '</div>' : liveLine(on))
+      + (permState === 'denied' ? locked() : button('out', 'clock-btn out', ICON_PIN, t('clockOut'), on.jobId)) + (forgotten && id && permState !== 'denied' ? start() : '');
+    else if (open) body = '<div class="clock-note">' + escapeHtml(t('otherOpen', { a: open.jobAddress || '' })) + '</div>';
+    else if (past.length && !mileage) body = id ? button('mileage', 'link-btn', '', t('dayAgain'), id) : '';
+    else if (id) body = start();
+    else body = '<div class="clock-note">' + escapeHtml(t('dayNoRoute')) + '</div>';
+    const msg = clockMsg && isRouteClock(clockMsg.jobId) ? '<div class="clock-msg ' + clockMsg.tone + '" role="status">' + escapeHtml(clockMsg.text) + '</div>' : '';
+    const sent = on ? '' : wsSend.busy ? '<div class="clock-note" role="status">' + escapeHtml(ws('wsSending')) + '</div>'
+      : wsSend.error ? '<div class="clock-msg bad" role="status">' + escapeHtml(ws('wsNotSent', wsSend.error)) + '</div>' + button('send', 'link-btn', '', ws('wsSendAgain'))
+      : worksheetLoaded() && wsDay.sentAt ? '<div class="clock-note" role="status">' + escapeHtml(ws('wsSentDay', wsTime(wsDay.sentAt))) + '</div>' : '';
+    return '<div class="day-card" id="dayCard"><div><h2>' + escapeHtml(t('dayT')) + '</h2><div class="day-sub">' + escapeHtml(sub) + '</div></div>' + body + msg + sent + '</div>';
   }
 
   function tomorrowLine() {
@@ -1343,7 +1632,8 @@
       clock = { open: res.open, recent: res.recent || [] };
       lastPingAt = Date.now(); lastSent = location;
       const r = res.clockIn || (res.open && res.open.clockIn) || {};
-      clockMsg = { jobId, tone: r.status === 'away' ? 'warn' : 'ok', text: t('inOk', { t: fmtTime(r.at || new Date().toISOString()), r: resultText(r) }) };
+      clockMsg = route ? { jobId, tone: 'ok', text: t('dayInOk', { t: fmtTime(r.at || new Date().toISOString()) }) }
+        : { jobId, tone: r.status === 'away' ? 'warn' : 'ok', text: t('inOk', { t: fmtTime(r.at || new Date().toISOString()), r: resultText(r) }) };
     } catch (error) {
       if (error.status === 401) return goToLogin(t('sessionEnded'));
       const newPhoto = error.apiCode === 'mileage_photo_required';
@@ -1364,7 +1654,9 @@
       clock = { open: res.open, recent: res.recent || [] };
       sumDraft = { work: '', notes: '', breaks: '', consent: false, signature: '', ot: '' }; sumReady = false; otForce = false;
       const r = res.clockOut || ((res.recent || [])[0] || {}).clockOut || {};
-      clockMsg = { jobId, tone: r.status === 'away' ? 'warn' : 'ok', text: t('outOk', { t: fmtTime(r.at || new Date().toISOString()), h: String(res.hoursWorked ?? ''), r: resultText(r) }) + tomorrowLine() };
+      if (isRouteClock(jobId)) { setWorksheetDue(pacificDay(0)); wsDayKey = ''; }
+      clockMsg = isRouteClock(jobId) ? { jobId, tone: 'ok', text: t('dayOutOk', { t: fmtTime(r.at || new Date().toISOString()) }) + tomorrowLine() }
+        : { jobId, tone: r.status === 'away' ? 'warn' : 'ok', text: t('outOk', { t: fmtTime(r.at || new Date().toISOString()), h: String(res.hoursWorked ?? ''), r: resultText(r) }) + tomorrowLine() };
     } catch (error) {
       if (error.status === 401) return goToLogin(t('sessionEnded'));
       // 409 = the server has no open shift for this worker (closed on another phone, or closed automatically).
@@ -1509,6 +1801,7 @@
     const what = b.dataset.clock;
     if (what === 'fix') return openFix();
     if (what === 'setup') { getPosition().then(() => { redraw(); syncLiveLocation(); }, e => { if (e.code === 1) openFix(); redraw(); }); return; }
+    if (what === 'send') return sendWorksheet();
     if (what === 'mileage') return takeMileage(b.dataset.job);
     if (what === 'in') return clockIn(b.dataset.job);
     if (what === 'out') return clockOut(b.dataset.job);
@@ -1605,13 +1898,14 @@
 
   function goToLogin(message) {
     stopPolling();
+    hideTrip();
     clearSession();
     lastData = null;
     worksheet.hidden = true;
-    worksheet.open = false;
+    worksheet.open = false; $('moreBox').open = false;
     worksheetSession = null;
     worksheetId = '';
-    clearTimeout(wsSaveTimer); wsDay = null; wsDayKey = ''; wsDirty = false;
+    clearTimeout(wsSaveTimer); wsDay = null; wsDayKey = ''; wsDirty = false; wsSend = { busy: false, error: '', retry: false };
     worksheetRows.replaceChildren();
     reqDraft = { message: '', tools: [], jobId: null };
     clearMileage(); clockInReq = { jobId: '', id: '' };
@@ -1673,19 +1967,28 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastTouch = Date.now(); if (!homeView.hidden) loadMoves(false); } else syncLiveLocation(); });
 
   routesList.addEventListener('click', async event => {
+    const link = event.target.closest('[data-trip-stop]');
+    if (link) {
+      if (!worksheetLoaded()) return showToast(ws('wsWait'), true);
+      openStopTrip(link.closest('.stop').dataset.moveId, link.closest('.stop').dataset.stopId, {});
+      return;
+    }
     const button = event.target.closest('.stop-toggle');
     if (!button) return;
     const li = button.closest('.stop');
     const moveId = li.dataset.moveId, stopId = li.dataset.stopId;
     const wasDone = li.classList.contains('done');
+    // Mark Done opens the stop's worksheet; saving it marks the stop. Before clock in the
+    // server takes no worksheet, so the stop is just marked and its worksheet can follow.
+    const driver = lastData?.canLogWorksheet === true, onDay = driver && worksheetState().shift;
+    if (!wasDone && onDay && worksheetLoaded() && openStopTrip(moveId, stopId, { mark: { moveId, stopId } })) return;
     button.disabled = true; button.textContent = wasDone ? t('undoing') : t('saving');
     try {
-      await api('/api/driver-stop-action', {
-        method: 'POST',
-        body: JSON.stringify({ moveId, stopId, completed: !wasDone, requestId: createRequestId() })
-      });
+      await markStop(moveId, stopId, !wasDone);
+      const row = wasDone && driver ? rowById(stopRowId(moveId, stopId)) : null;
+      if (row) { openWorksheetRow(row); scheduleWorksheetSave(); }
       await loadMoves(false);
-      showToast(wasDone ? t('stopMarkedNotDone') : t('stopMarkedDone'));
+      showToast(wasDone ? t('stopMarkedNotDone') : driver && !onDay ? ws('wsLater') : t('stopMarkedDone'));
     } catch (error) {
       if (error.status === 401) return goToLogin(t('sessionEnded'));
       if (error.status === 409) {
@@ -1714,6 +2017,7 @@
     toggleLoginMode.textContent = usingNameMode ? t('toggleToPhone') : t('toggleToName');
     refreshBtn.textContent = t('refresh');
     $('requestBtn').innerHTML = ICON_PLUS + escapeHtml(t('reqBtn'));
+    $('moreLabel').textContent = t('more');
     setInstallBannerText();
     translateWorksheet();
     if (lastData) renderData(lastData);
