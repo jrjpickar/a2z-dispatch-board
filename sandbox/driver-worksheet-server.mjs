@@ -39,7 +39,7 @@ const memoryStore = () => { const files = new Map(); return {
 const photoStores = { active: memoryStore(), archive: memoryStore() };
 const receiptFiles = memoryStore();
 const fakeSlack = createFakeSlack();
-const slack = driverLogSlack({ SLACK_DRIVER_LOG_CHANNEL: 'C0SANDBOX', SLACK_BOT_TOKEN: 'sandbox' }, fakeSlack.fetch);
+const slack = driverLogSlack({ SLACK_DRIVER_LOG_CHANNEL: 'C0SANDBOX', SLACK_BOT_TOKEN_2: 'sandbox' }, fakeSlack.fetch);
 const makeLog = [];
 const deps = { identity: () => identity, authorize: async () => {}, deliver: async payload => { makeLog.unshift({ at: new Date().toISOString(), ...payload, file_base64: payload.file_base64 ? `(${payload.file_base64.length} base64 chars)` : undefined }); }, ...sqlDependencies(() => sql),
   storeReceipt: receipt => saveReceipt(sql, receiptFiles, receipt),

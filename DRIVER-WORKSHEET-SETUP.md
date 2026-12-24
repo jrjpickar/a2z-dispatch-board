@@ -6,7 +6,8 @@
 - **Board: Completed > Driver logs.** One card per driver per day, sent or not. Any signed-in board user sees trips, hours and tons. Dump fees, payment methods and receipt files are hidden from view-only users.
 - **Slack.** Each sent log makes one post, with a threaded reply per trip and the receipt files in the same thread. An edited log changes the same messages. Fees and receipts are in the thread, so everyone in that channel sees them.
 - Slack runs after the driver has their answer, so a Slack problem never holds a driver up. The card then shows **Slack failed** and the reason; **Retry Slack** carries on where it stopped.
-- **Setup:** set `SLACK_DRIVER_LOG_CHANNEL` to the channel ID (`C...` or `G...`) and `SLACK_BOT_TOKEN` in Netlify. The bot needs `chat:write` and `files:write`, and must be invited to the channel. Without a bot token, `SLACK_USER_TOKEN` is used and posts carry that person's name. Until the channel is set, nothing posts and cards show **Slack off**.
+- **Setup:** set `SLACK_DRIVER_LOG_CHANNEL` to the channel ID (`C...` or `G...`) and `SLACK_BOT_TOKEN_2` in Netlify. The bot needs `chat:write` and `files:write`, and must be invited to the channel. `SLACK_BOT_TOKEN` is a different bot, used for job conversations; driver logs never use it. Until both are set, nothing posts and cards show **Slack off**.
+- **Slack app:** create it from `docs/slack-app/manifest.json` and upload `docs/slack-app/icon.png` under Basic Information > Display Information.
 - Do not also post driver logs to Slack from Make, or each log shows up twice.
 - If Slack takes a message but its answer is lost, a retry can post that one message twice.
 

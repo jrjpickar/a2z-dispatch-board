@@ -23,7 +23,7 @@ await ensureSchema(sql);
 const files = new Map();
 const store = { set: async (key, blob) => { files.set(key, await blob.arrayBuffer()); }, get: async key => files.get(key) || null };
 const fake = createFakeSlack();
-const env = { SLACK_DRIVER_LOG_CHANNEL: 'C0TEST0001', SLACK_BOT_TOKEN: 'test-token' };
+const env = { SLACK_DRIVER_LOG_CHANNEL: 'C0TEST0001', SLACK_BOT_TOKEN_2: 'test-token' };
 const slack = driverLogSlack(env, fake.fetch);
 const identity = { driverKey: 'phone:2025550101', name: 'Test *Driver* <!channel>', phone: '+12025550101' };
 const day = '2026-12-08', worksheetId = randomUUID(), tripA = randomUUID(), tripB = randomUUID();
@@ -153,7 +153,8 @@ test('search, day and sent filters', async () => {
 test('off until a channel ID and a token are set', async () => {
   assert.match(driverLogSlack({}).reason, /CHANNEL is not set/);
   assert.match(driverLogSlack({ ...env, SLACK_DRIVER_LOG_CHANNEL: '#driver-logs' }).reason, /channel ID/);
-  assert.match(driverLogSlack({ SLACK_DRIVER_LOG_CHANNEL: 'C0TEST0001' }).reason, /BOT_TOKEN/);
+  // The other bot and the user token are never borrowed.
+  assert.match(driverLogSlack({ SLACK_DRIVER_LOG_CHANNEL: 'C0TEST0001', SLACK_BOT_TOKEN: 'other-bot', SLACK_USER_TOKEN: 'person' }).reason, /SLACK_BOT_TOKEN_2 is not set/);
   assert.equal((await retry({ slack: driverLogSlack({}) })).status, 503);
 });
 

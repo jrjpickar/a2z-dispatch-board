@@ -1,0 +1,26 @@
+{
+  "display_information": {
+    "name": "A2Z Dispatch",
+    "description": "Posts driver logs and receipts from the A2Z dispatch board.",
+    "background_color": "#1c1d1f"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "A2Z Dispatch",
+      "always_online": false
+    }
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "chat:write",
+        "files:write"
+      ]
+    }
+  },
+  "settings": {
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}
