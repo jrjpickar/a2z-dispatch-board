@@ -70,6 +70,19 @@ test('export includes logged days and backfills older days from job log payloads
   assert.ok(out.moves.find(m => m.moveId === 'mv-kpi').completedAt);
 });
 
+test('EOD sheets: the feed reads only its own fields, and older payload shapes export the same', async () => {
+  const add = (id, payload) => sql`insert into dispatch_effects (effect_id, request_id, kind, fingerprint, status, payload) values (${id}, ${id}, 'eod_sheet', 'f', 'confirmed', ${payload}::jsonb)`;
+  await add('lean1', JSON.stringify({ opportunityId: 'lean-a', reportDate: '2026-10-06', totalJobCost: 0, markupPercent: '20%', lines: ['BIG-SHEET-LINE'], sections: ['BIG-SHEET-LINE'] }));
+  await add('lean2', JSON.stringify(JSON.stringify({ jobId: 'lean-b', date: '2026-10-07', totalPriceToCustomer: '$2,500' })));
+  const read = [];
+  const spy = async (...args) => { const rows = await sql(...args); read.push(JSON.stringify(rows)); return rows; };
+  const byJob = Object.fromEntries((await buildExport(spy)).eodSheets.map(({ at, ...e }) => [e.jobId, e]));
+  assert.deepEqual(byJob['lean-a'], { jobId: 'lean-a', date: '2026-10-06', totalJobCost: 0, totalPriceToCustomer: 0, markupPercent: 20, status: 'confirmed' });
+  assert.deepEqual(byJob['lean-b'], { jobId: 'lean-b', date: '2026-10-07', totalJobCost: 0, totalPriceToCustomer: 2500, markupPercent: 0, status: 'confirmed' });
+  assert.ok(!read.join('').includes('BIG-SHEET-LINE'), 'sheet lines must not be read');
+  await sql`delete from dispatch_effects where effect_id in ('lean1', 'lean2')`;
+});
+
 test('dayFromJobLog ignores payloads without a job or date', () => {
   assert.equal(dayFromJobLog({ reportDate: '2026-10-01' }), null);
   assert.equal(dayFromJobLog('{"jobId":"x"}'), null);
