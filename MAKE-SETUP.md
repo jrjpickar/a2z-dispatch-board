@@ -4,7 +4,7 @@
 
 The server books, edits, completes and cancels standalone containers in GHL and posts them to Slack (`lib/container-booking.mjs`). It replaces the Make scenario `bookContainer`. `BOOK_CONTAINER_WEBHOOK` is not read any more.
 
-Needs in Netlify: `GHL_API_TOKEN` (contacts and opportunities, read and write) and `SLACK_BOT_TOKEN` (`chat:write`, bot invited to the logistics channel). Optional: `SLACK_LOGISTICS_CHANNEL` (channel ID; the default is the channel Make used), `CONTAINER_PIPELINE_ID`.
+Needs in Netlify: `GHL_API_TOKEN` (contacts and opportunities, read and write) and `SLACK_BOT_TOKEN_3` (`chat:write`, bot invited to the logistics channel). Optional: `SLACK_LOGISTICS_CHANNEL` (channel ID; the default is the channel Make used), `CONTAINER_PIPELINE_ID`.
 
 - Every payment term books, `net-1` included. Make answered ok for `net-1` and created nothing.
 - An existing client (picked, or the same phone) is reused and not renamed. A new contact gets Temperature = Hot.

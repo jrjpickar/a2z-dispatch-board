@@ -17,7 +17,7 @@ const adapter = engine => {
 const sql = adapter(pg);
 await ensureSchema(sql);
 test.after(() => pg.close());
-Object.assign(process.env, { GHL_API_TOKEN: 'fixture', SLACK_BOT_TOKEN: 'fixture' });
+Object.assign(process.env, { GHL_API_TOKEN: 'fixture', SLACK_BOT_TOKEN_3: 'fixture' });
 delete process.env.USE_CORE_STORAGE;
 
 const booking = extra => ({ action: 'create', targetType: 'standalone', bookingMode: 'standalone', jobType: 'container', sourceType: 'container',
