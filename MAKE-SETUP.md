@@ -1,12 +1,27 @@
 # Make changes
 
+## Containers no longer use Make
+
+The server books, edits, completes and cancels standalone containers in GHL and posts them to Slack (`lib/container-booking.mjs`). It replaces the Make scenario `bookContainer`. `BOOK_CONTAINER_WEBHOOK` is not read any more.
+
+Needs in Netlify: `GHL_API_TOKEN` (contacts and opportunities, read and write) and `SLACK_BOT_TOKEN` (`chat:write`, bot invited to the logistics channel). Optional: `SLACK_LOGISTICS_CHANNEL` (channel ID; the default is the channel Make used), `CONTAINER_PIPELINE_ID`.
+
+- Every payment term books, `net-1` included. Make answered ok for `net-1` and created nothing.
+- An existing client (picked, or the same phone) is reused and not renamed. A new contact gets Temperature = Hot.
+- If GHL refuses, the board shows the reason and Create can be pressed again. If GHL gives no answer, the next Create looks in GHL first and never books twice.
+- A blank value is left out, so an edit cannot turn the GHL value into 0.
+- Failed GHL updates and Slack posts show under Admin > Make / GHL problems with Retry. Retrying a Slack post can repeat the address post if only its thread reply failed.
+- The server does not write Make data store 124020. If another scenario reads container rows from it, change that scenario first. `invoiceLink` was read from there; the completed post shows it only when the move has it.
+
+Turn the Make scenario off only after one real booking, edit, complete and cancel work on the live board.
+
 Keep your existing notification and driver-log action modules. No new everyday scenarios are required.
 
 ## 1. Confirm finished actions
 
 **Worker assign sends one run per worker.** When a dispatcher confirms an assignment, the worker scenario gets a separate webhook call for each assignee. Each payload has the job fields plus `workerName`, `workerPhone`, `contactId` at the top level, `assignedWorkers` containing just that one worker (so old mappings still work; no iterator needed), and `workerIndex` / `workerCount` (e.g. 2 of 3). Every run must still end with the `{"ok":true}` response below.
 
-At the END of each successful worker assign/remove, driver assign/remove, job edit/stage, container edit/stage and driver-log route, use **Webhooks → Webhook response**:
+At the END of each successful worker assign/remove, driver assign/remove, job edit/stage and driver-log route, use **Webhooks → Webhook response**:
 
 - Status: `200`
 - Body: `{"ok":true}`
@@ -191,7 +206,7 @@ Each Logistics move has a **Loads** box next to Driver and Vehicle. Saving it st
 
 Book Job has a **Find client** search (GHL contacts by name). Picking one fills First/Last name, phone and (if empty) Job Address, and the create run also carries `clientContactId` (the GHL contact id), `existingClient: true` and `clientEmail`. If the name or phone is edited after picking, those are not sent. Map `clientContactId` in the create scenario to reuse that contact instead of searching/creating one.
 
-**Book Standalone Container** (Logistics tab) has the same Find client search. When a client is picked, the `LOGISTICS_CREATE_URL` run carries the same `clientContactId`, `existingClient: true` and `clientEmail`. Map `clientContactId` in the Logistics create scenario the same way. The Logistics tab no longer shows **+ Book Job**; it only books containers.
+**Book Standalone Container** (Logistics tab) has the same Find client search. When a client is picked, the booking carries the same `clientContactId`, `existingClient: true` and `clientEmail`. The server reuses that contact. The Logistics tab no longer shows **+ Book Job**; it only books containers.
 
 ## Job create: who booked it (1.8)
 
@@ -199,7 +214,7 @@ The create-job payload now also has `bookedBy` and `bookedByUserId` (the signed-
 
 ## 2. Return the created opportunity ID
 
-Your existing job-create and standalone-container-create routes must end with:
+Your existing job-create route must end with:
 
 ```json
 {"ok":true,"opportunityId":"THE_ACTUAL_CREATED_OPPORTUNITY_ID"}

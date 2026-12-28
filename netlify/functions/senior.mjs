@@ -21,12 +21,12 @@ import { logActivity, recentActivity, logSend, sendHistory } from '../../lib/act
 import { seniorSettings, saveSettings, previewCrewText } from '../../lib/settings.mjs';
 import { sendWorkflow, workflows, webhookUrl } from '../../lib/effects.mjs';
 import { syncJobSchedule } from '../../lib/ghl.mjs';
-import { QUIET_STATUSES } from '../../lib/effect-queue.mjs';
+import { QUIET_STATUSES, afterEffect } from '../../lib/effect-queue.mjs';
 import { holdSchedule, rowWorkers, holdHours, sendWorkersNow } from '../../lib/daily-dispatch.mjs';
 import { textTracker, ackTexts, crewProblems } from '../../lib/text-tracker.mjs';
 import { refreshTimer } from '../../lib/hold-timer.mjs';
 
-const KIND_LABELS = { project_schedule: 'Project Schedule PDF', workers: 'Worker notification', drivers: 'Driver notification', job_details: 'Job details update', job_stage: 'Job stage (complete/cancel)', container: 'Container update', driver_log: 'Driver log', eod_sheet: 'EOD sheet', job_log: 'Job log', worker_sent_home: 'Worker sent home', split_day: 'Split day booking', job_hours: 'Job hours', labor_added: 'Laborer added', comeback: 'Comeback booked', logistics_reminder: 'Logistics reminder', labor_reminder: 'Labor reminder', crew_text: 'Crew schedule text', clock: 'Clock in / out', worker_request: 'Field app request' };
+const KIND_LABELS = { project_schedule: 'Project Schedule PDF', workers: 'Worker notification', drivers: 'Driver notification', job_details: 'Job details update', job_stage: 'Job stage (complete/cancel)', container: 'Container update', container_slack: 'Container Slack post', driver_log: 'Driver log', eod_sheet: 'EOD sheet', job_log: 'Job log', worker_sent_home: 'Worker sent home', split_day: 'Split day booking', job_hours: 'Job hours', labor_added: 'Laborer added', comeback: 'Comeback booked', logistics_reminder: 'Logistics reminder', labor_reminder: 'Labor reminder', crew_text: 'Crew schedule text', clock: 'Clock in / out', worker_request: 'Field app request' };
 const recordName = p => p ? String(p.jobName || p.jobAddress || p.clientName || p.workerName || p.driverName || '') : '';
 const effectWorkers = p => {
   if (!p) return [];
@@ -158,6 +158,7 @@ export default async function handler(request) {
       try {
         const sent = await sendWorkflow(row.kind, row.payload, effectId);
         await sql`update dispatch_effects set status = 'confirmed', last_error = null, updated_at = now() where effect_id = ${effectId}`;
+        await afterEffect(sql, row.kind, row.payload);
         if (row.kind === 'eod_sheet') await logSend(sql, { kind: 'eod_sheet', jobId: row.payload.jobId, jobName: name, fileName: sent.fileName, status: 'sent', detail: 'retry' });
         await logActivity(sql, session, `Retried ${label}`, name, { effectId, result: 'sent' });
       } catch (error) {

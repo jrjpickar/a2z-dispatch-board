@@ -10567,11 +10567,11 @@ document.getElementById('submitContainerBook').addEventListener('click', async (
     payload.requestId = containerRequestId ||= crypto.randomUUID();
     const res = await fetchWithTimeout(CONFIG.LOGISTICS_CREATE_URL, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload)
-    });
+    }, 45000);
     const responseText = await res.text();
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${responseText.slice(0, 240)}`);
     let createResult = {};
     try { createResult = responseText.trim() ? JSON.parse(responseText) : {}; } catch (parseErr) { createResult = { opportunityId: responseText.trim() }; }
+    if (!res.ok) throw Object.assign(new Error(createResult.error || `HTTP ${res.status}`), { shown: createResult.error });
     const opportunityId = createResult.opportunityId || createResult.jobId || createResult.id ||
       (createResult.opportunity && createResult.opportunity.id) ||
       (createResult.data && (createResult.data.opportunityId || createResult.data.jobId || createResult.data.id)) || '';
@@ -10602,7 +10602,7 @@ document.getElementById('submitContainerBook').addEventListener('click', async (
       }
     } else {
       console.warn('Container create response did not include an opportunity ID:', createResult);
-      showToast('Container created, but Make must return opportunityId to sync shared state.', true);
+      showToast('The server did not return the new container job. Refresh the board before booking it again.', true);
     }
     closeContainerSheetFn();
     ['containerFirstName','containerLastName','containerAddress','containerValue','containerNotes','containerPaymentTerms','containerEndDate','containerEndTime'].forEach(id => document.getElementById(id).value = '');
@@ -10611,7 +10611,7 @@ document.getElementById('submitContainerBook').addEventListener('click', async (
     await loadLogistics();
   } catch (err) {
     console.error('Container create failed:', err);
-    showToast(err && err.name === 'AbortError' ? 'No response from the Container webhook after 15s.' : 'Could not create the container job. Check the Logistics Make scenario.', true);
+    showToast(err && err.name === 'AbortError' ? 'No answer after 45 seconds. Press Create again: it checks GHL first and will not book it twice.' : (err && err.shown) || 'Could not create the container job. Check the connection, then press Create again.', true);
   } finally {
     submitBtn.disabled = false; submitBtn.textContent = 'Create Container Job';
   }
@@ -10774,7 +10774,7 @@ function runSideEffect(url, payload, label, kindOverride, effectKey) {
   sending.catch(error => {
     console.warn(`${label} not confirmed:`, error);
     const wait = Math.max(0, MAKE_CONFIRM_WAIT_MS - (Date.now() - started));
-    setTimeout(() => showToast(`${label} didn't go through: Make didn't confirm within 45 seconds. Check Make's history; senior admins can retry it from Admin > Make / GHL problems.`, true), wait);
+    setTimeout(() => showToast(url === CONFIG.LOGISTICS_CREATE_URL ? `${label} didn't go through. The board is saved; GHL is not. Senior admins can retry it from Admin > Make / GHL problems.` : `${label} didn't go through: Make didn't confirm within 45 seconds. Check Make's history; senior admins can retry it from Admin > Make / GHL problems.`, true), wait);
   });
   return Promise.resolve({ ok: true, optimistic: true });
 }
