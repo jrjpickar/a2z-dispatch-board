@@ -31,8 +31,11 @@ async function inspect(sql, args) {
     const [schedule] = await sql`select data from project_schedules where job_id = ${args.jobId}`;
     if (!schedule?.data?.start || !schedule.data.phases?.some(p => p.on !== false)) throw new StateError('Save the Project Schedule before assigning crew.', 409);
   }
-  if (args.action === 'add' && args.text.mode === 'custom') textPlan(data.job, { textAtMode: 'custom', textAt: args.text.at });
-  return { ...data, ...checked, token: tokenFor(args, data, checked.warnings) };
+  if (args.text.mode === 'custom') textPlan(data.job, { textAtMode: 'custom', textAt: args.text.at });
+  const notified = args.action === 'remove' && args.text.mode !== 'none' ? await notifiedOnJob(sql, args.jobId) : [];
+  const recipients = crewTextRecipients(args, checked.selected, data.view, notified);
+  const inspected = { ...data, ...checked, recipients };
+  return { ...inspected, token: tokenFor(args, inspected, checked.warnings) };
 }
 export default async function handler(request) {
   try {
@@ -53,13 +56,13 @@ export default async function handler(request) {
     if (!['preview', 'confirm'].includes(body.op)) throw new StateError('Invalid operation');
     if (body.op === 'confirm') await authorizeWrite(request); else await authorizeRead(request);
     const args = input(body), sql = db(); await ensureSchema(sql);
+    await ensureHoldTables(sql);
     if (body.op === 'preview') {
       const data = await inspect(sql, args);
-      const notified = args.action === 'remove' && args.text.mode !== 'none' ? await notifiedOnJob(sql, args.jobId) : [];
       return json({ ok: true, written: false, jobId: args.jobId, version: args.version, warnings: data.warnings,
         confirmToken: data.token, text: { mode: args.text.mode, ...(args.text.at && { at: args.text.at }),
-          recipients: crewTextRecipients(args, data.selected, data.view, notified),
-          timing: args.action === 'remove' ? 'Removal follows board notification rules.' : args.text.mode === 'default' ? defaultCrewTiming(data.job) : args.text.mode === 'none' ? 'No text will be sent.' : args.text.mode === 'now' ? 'The board sends now.' : args.text.at } });
+          recipients: data.recipients,
+          timing: args.text.mode === 'default' ? args.action === 'remove' ? 'The board texts notified workers now.' : defaultCrewTiming(data.job) : args.text.mode === 'none' ? 'No text will be sent.' : args.text.mode === 'now' ? 'The board sends now.' : args.text.at } });
     }
     if (typeof body.confirmToken !== 'string' || !/^[a-f0-9]{64}$/.test(body.confirmToken)) throw new StateError('Run the preview first.');
     const requestId = 'crew-' + digest(JSON.stringify([args, body.confirmToken]));

@@ -121,3 +121,9 @@ test('concurrent confirmation replays a commit that made preflight stale', async
     throw Object.assign(new Error('changed'), { status: 409 });
   }), /changed/);
 });
+test('preview token binds the notified recipient set', () => {
+  const args = { workerIds: ['w1'] };
+  const data = { view: view(), selected: [roster[0]], recipients: ['Alex Sample'] };
+  assert.notEqual(crewPreviewToken(args, data, [], 'test-secret'),
+    crewPreviewToken(args, { ...data, recipients: [] }, [], 'test-secret'));
+});
