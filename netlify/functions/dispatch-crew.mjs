@@ -2,7 +2,7 @@ import { timingSafeEqual, createHash } from 'node:crypto';
 import { db, ensureSchema } from './db.mjs';
 import { authorizeRead, authorizeWrite, readPayload, json, errorResponse } from '../../lib/http.mjs';
 import { StateError } from '../../lib/state.mjs';
-import { checkCrewChange, loadCrewData, crewPreviewToken, logCrewChange, crewTextRecipients, defaultCrewTiming, queueCrewEffects } from '../../lib/crew-ops.mjs';
+import { checkCrewChange, loadCrewData, crewPreviewToken, logCrewChange, crewTextRecipients, defaultCrewTiming, queueCrewEffects, prepareOrReplay } from '../../lib/crew-ops.mjs';
 import { saveState } from '../../lib/store.mjs';
 import { syncJob, ensureHoldTables, notifiedOnJob } from '../../lib/daily-dispatch.mjs';
 import { refreshTimer } from '../../lib/hold-timer.mjs';
@@ -63,12 +63,18 @@ export default async function handler(request) {
     }
     if (typeof body.confirmToken !== 'string' || !/^[a-f0-9]{64}$/.test(body.confirmToken)) throw new StateError('Run the preview first.');
     const requestId = 'crew-' + digest(JSON.stringify([args, body.confirmToken]));
-    const [previous] = await sql`select result from dispatch_requests where request_id = ${requestId}`;
-    let result = previous ? { ...previous.result, replayed: true } : null;
-    if (!result) {
+    const prepared = await prepareOrReplay(async () => {
+      const [row] = await sql`select result from dispatch_requests where request_id = ${requestId}`;
+      return row?.result;
+    }, async () => {
       const data = await inspect(sql, args);
       if (!equalToken(body.confirmToken, data.token)) throw new StateError('Crew changed. Review the preview again.', 409);
       if (!data.allowed) throw new StateError('Confirm the conflict or crew size warning first.', 409);
+      return data;
+    });
+    let result = prepared.result;
+    if (!result) {
+      const data = prepared.data;
       const selected = data.selected.filter(w => args.action === 'remove' || data.view.workers.find(v => v.id === w.key).status !== 'assigned_here');
       const workers = selected.map(w => ({ id: w.id, name: w.name, phone: w.phone,
         ...(args.action === 'add' && { dontText: args.text.mode === 'none' || !w.phone,

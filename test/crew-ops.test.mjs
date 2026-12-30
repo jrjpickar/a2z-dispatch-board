@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeCrewRoster, crewRoster, checkCrewChange, crewPreviewToken, logCrewChange, crewTextRecipients, defaultCrewTiming, queueCrewEffects } from '../lib/crew-ops.mjs';
+import { mergeCrewRoster, crewRoster, checkCrewChange, crewPreviewToken, logCrewChange, crewTextRecipients, defaultCrewTiming, queueCrewEffects, prepareOrReplay } from '../lib/crew-ops.mjs';
 
 const raw = { labor: [
   { id: 'w1', name: 'Alex Sample', phone: '555-010-1000', tags: ['lead'] },
@@ -101,4 +101,23 @@ test('custom worker hours follow the rescheduled job date', () => {
     crew: [{ id: 'w2', name: 'Bea Sample', workerTimes: { customTime: true, reportDate: '2027-01-04', reportTime: '12:00', reportEndDate: '2027-01-04', reportEndTime: '16:00' } }] };
   assert.equal(view({ jobs: [jobs[0], other] }).workers[1].status, 'free');
   assert.equal(view({ jobs: [jobs[0], other], date: '2027-01-05' }).workers[1].status, 'booked');
+});
+
+test('concurrent confirmation replays a commit that made preflight stale', async () => {
+  let stored = null;
+  let writes = 0;
+  const read = async () => stored;
+  const first = await prepareOrReplay(read, async () => ({ version: 3 }));
+  const second = await prepareOrReplay(read, async () => {
+    assert.ok(first.data);
+    writes++;
+    stored = { record: { version: 4 } };
+    throw Object.assign(new Error('changed'), { status: 409 });
+  });
+  assert.equal(second.result.replayed, true);
+  assert.equal(second.result.record.version, 4);
+  assert.equal(writes, 1);
+  await assert.rejects(prepareOrReplay(async () => null, async () => {
+    throw Object.assign(new Error('changed'), { status: 409 });
+  }), /changed/);
 });
