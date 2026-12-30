@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeCrewRoster, crewRoster, checkCrewChange } from '../lib/crew-ops.mjs';
+import { mergeCrewRoster, crewRoster, checkCrewChange, crewPreviewToken, logCrewChange } from '../lib/crew-ops.mjs';
 
 const raw = { labor: [
   { id: 'w1', name: 'Alex Sample', phone: '555-010-1000', tags: ['lead'] },
@@ -40,4 +40,24 @@ test('unknown schedules and custom worker hours do not produce false conflicts',
   const other = { ...jobs[1], crew: [{ id: 'w2', name: 'Bea Sample', workerTimes: { customTime: true, reportDate: '2027-01-04', reportTime: '16:00', reportEndDate: '2027-01-04', reportEndTime: '17:00' } }] };
   assert.equal(view({ jobs: [jobs[0], other] }).workers[1].status, 'free');
   assert.equal(view({ jobs: [{ ...jobs[0], reportTime: '' }, jobs[1]] }).workers[1].status, 'unknown');
+});
+
+test('preview changes when a private phone changes without exposing it', () => {
+  const args = { workerIds: ['w1'] };
+  const data = { view: view(), selected: [roster[0]] };
+  const token = crewPreviewToken(args, data, [], 'test-secret');
+  const changed = { ...data, selected: [{ ...roster[0], phone: '555-010-9999' }] };
+  assert.notEqual(token, crewPreviewToken(args, changed, [], 'test-secret'));
+  assert.doesNotMatch(token, /555/);
+});
+test('activity inserts use the transaction and propagate failure', async () => {
+  const inserts = [];
+  const tx = (strings, ...values) => { inserts.push({ sql: strings.join('?'), values }); return Promise.resolve([]); };
+  tx.json = x => x;
+  await logCrewChange(tx, { uid: 'u1', name: 'Sample' }, 'Assigned', jobs[0], [roster[0]], Date.parse('2027-01-01T00:00:00Z'));
+  assert.equal(inserts.length, 1);
+  assert.match(inserts[0].sql, /insert into dispatch_activity/);
+  const failing = () => Promise.reject(new Error('insert failed'));
+  failing.json = x => x;
+  await assert.rejects(logCrewChange(failing, {}, 'Assigned', jobs[0], [roster[0]]), /insert failed/);
 });

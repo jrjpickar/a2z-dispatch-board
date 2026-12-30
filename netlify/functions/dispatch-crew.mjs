@@ -1,10 +1,10 @@
-import { createHmac, timingSafeEqual, createHash } from 'node:crypto';
+import { timingSafeEqual, createHash } from 'node:crypto';
 import { db, ensureSchema } from './db.mjs';
 import { authorizeRead, authorizeWrite, readPayload, json, errorResponse } from '../../lib/http.mjs';
 import { StateError } from '../../lib/state.mjs';
-import { checkCrewChange, loadCrewData } from '../../lib/crew-ops.mjs';
+import { checkCrewChange, loadCrewData, crewPreviewToken, logCrewChange } from '../../lib/crew-ops.mjs';
 import { saveState } from '../../lib/store.mjs';
-import { textPlan, syncJob, logScheduleWorkers, ensureHoldTables, holdHours } from '../../lib/daily-dispatch.mjs';
+import { textPlan, syncJob, ensureHoldTables, holdHours } from '../../lib/daily-dispatch.mjs';
 import { recordEffect } from '../../lib/effect-queue.mjs';
 import { refreshTimer } from '../../lib/hold-timer.mjs';
 import rosterHandler from './roster.mjs';
@@ -20,10 +20,7 @@ function input(body) {
 }
 function tokenFor(args, data, warnings) {
   if (!process.env.STATE_SYNC_TOKEN) throw new StateError('Crew confirmation is not configured.', 503);
-  const selected = data.view.workers.filter(w => args.workerIds.includes(w.id));
-  const payload = { ...args, confirmConflict: undefined, confirmOverage: undefined,
-    selected, crewSize: data.view.crewSize, assigned: data.view.assigned, warnings, stale: data.view.stale };
-  return createHmac('sha256', process.env.STATE_SYNC_TOKEN).update(JSON.stringify(payload)).digest('hex');
+  return crewPreviewToken(args, data, warnings, process.env.STATE_SYNC_TOKEN);
 }
 function equalToken(a, b) {
   return typeof a === 'string' && /^[a-f0-9]{64}$/.test(a) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -86,6 +83,8 @@ export default async function handler(request) {
           const fresh = await inspect(tx, args);
           if (!equalToken(body.confirmToken, fresh.token) || !fresh.allowed) throw new StateError('Crew changed. Review the preview again.', 409);
         },
+        afterSave: (tx, r) => logCrewChange(tx, sessionFromRequest(request), payload.action === 'assign' ? 'Assigned' : 'Removed',
+          { ...r.record, jobId: args.jobId }, workers),
         decorateResult: r => { r.crewEffect = effect; }
       });
     }
@@ -104,9 +103,6 @@ export default async function handler(request) {
         ...(effect.action === 'assign' ? { assignedWorkers: [{ contactId: w.id, workerName: w.name, workerPhone: w.phone }] }
           : { removedWorkers: [{ contactId: w.id, workerName: w.name, workerPhone: w.phone }] }) };
       await recordEffect(sql, { requestId, kind: 'workers', payload, effectKey: 'crew-' + i, nightly: true });
-    }
-    if (!result.replayed) {
-      await logScheduleWorkers(sql, sessionFromRequest(request), effect.action === 'assign' ? 'Assigned' : 'Removed', state, effect.workers);
     }
     await syncJob(sql, args.jobId, { mode: 'due', why: 'hold' });
     await refreshTimer(sql);
