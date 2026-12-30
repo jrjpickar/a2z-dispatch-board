@@ -2,10 +2,9 @@ import { timingSafeEqual, createHash } from 'node:crypto';
 import { db, ensureSchema } from './db.mjs';
 import { authorizeRead, authorizeWrite, readPayload, json, errorResponse } from '../../lib/http.mjs';
 import { StateError } from '../../lib/state.mjs';
-import { checkCrewChange, loadCrewData, crewPreviewToken, logCrewChange } from '../../lib/crew-ops.mjs';
+import { checkCrewChange, loadCrewData, crewPreviewToken, logCrewChange, crewTextRecipients, defaultCrewTiming, queueCrewEffects } from '../../lib/crew-ops.mjs';
 import { saveState } from '../../lib/store.mjs';
-import { textPlan, syncJob, ensureHoldTables, holdHours } from '../../lib/daily-dispatch.mjs';
-import { recordEffect } from '../../lib/effect-queue.mjs';
+import { syncJob, ensureHoldTables, notifiedOnJob } from '../../lib/daily-dispatch.mjs';
 import { refreshTimer } from '../../lib/hold-timer.mjs';
 import rosterHandler from './roster.mjs';
 import { sessionFromRequest } from '../../lib/session.mjs';
@@ -56,11 +55,11 @@ export default async function handler(request) {
     const args = input(body), sql = db(); await ensureSchema(sql);
     if (body.op === 'preview') {
       const data = await inspect(sql, args);
-      const plan = args.action === 'add' && args.text.mode === 'default' ? textPlan(data.job) : null;
+      const notified = args.action === 'remove' && args.text.mode !== 'none' ? await notifiedOnJob(sql, args.jobId) : [];
       return json({ ok: true, written: false, jobId: args.jobId, version: args.version, warnings: data.warnings,
         confirmToken: data.token, text: { mode: args.text.mode, ...(args.text.at && { at: args.text.at }),
-          recipients: args.action === 'add' && args.text.mode !== 'none' ? data.selected.filter(w => w.phone).map(w => w.name) : [],
-          timing: args.action === 'remove' ? 'Removal follows board notification rules.' : args.text.mode === 'default' ? plan?.textAt ? `The board texts ${holdHours()} hours before the job starts, or now if that time has passed. Planned time: ${plan.textAt}.` : 'No job start time is saved. The board will wait for a schedule.' : args.text.mode === 'none' ? 'No text will be sent.' : args.text.mode === 'now' ? 'The board sends now.' : args.text.at } });
+          recipients: crewTextRecipients(args, data.selected, data.view, notified),
+          timing: args.action === 'remove' ? 'Removal follows board notification rules.' : args.text.mode === 'default' ? defaultCrewTiming(data.job) : args.text.mode === 'none' ? 'No text will be sent.' : args.text.mode === 'now' ? 'The board sends now.' : args.text.at } });
     }
     if (typeof body.confirmToken !== 'string' || !/^[a-f0-9]{64}$/.test(body.confirmToken)) throw new StateError('Run the preview first.');
     const requestId = 'crew-' + digest(JSON.stringify([args, body.confirmToken]));
@@ -77,14 +76,18 @@ export default async function handler(request) {
       const payload = { action: args.action === 'add' ? 'assign' : 'remove', jobId: args.jobId, expectedVersion: args.version, requestId,
         [args.action === 'add' ? 'crewChanges' : 'removedWorkers']: workers };
       const effect = { action: payload.action, workers, text: args.text };
+      await ensureHoldTables(sql);
       result = await saveState(sql, 'job', payload, {
         contract: data.job.jobType === 'contract' || Boolean(data.job.projectConfiguredAt),
         crewGuard: async tx => {
           const fresh = await inspect(tx, args);
           if (!equalToken(body.confirmToken, fresh.token) || !fresh.allowed) throw new StateError('Crew changed. Review the preview again.', 409);
         },
-        afterSave: (tx, r) => logCrewChange(tx, sessionFromRequest(request), payload.action === 'assign' ? 'Assigned' : 'Removed',
-          { ...r.record, jobId: args.jobId }, workers),
+        afterSave: async (tx, r) => {
+          await logCrewChange(tx, sessionFromRequest(request), payload.action === 'assign' ? 'Assigned' : 'Removed',
+            { ...r.record, jobId: args.jobId }, workers);
+          await queueCrewEffects(tx, requestId, args.jobId, r.record, effect);
+        },
         decorateResult: r => { r.crewEffect = effect; }
       });
     }
@@ -92,18 +95,6 @@ export default async function handler(request) {
     const effect = result.crewEffect;
     if (!effect) throw new StateError('Crew save record is incomplete.', 409);
     const record = result.record;
-    const state = { ...record, jobId: args.jobId };
-    for (const [i, w] of effect.workers.entries()) {
-      if (w.dontText || !w.phone || effect.text.mode === 'none') continue;
-      // Keep the recorded payload stable across retries, including immediate sends.
-      const stablePlan = effect.action === 'assign' ? { textAtMode: effect.text.mode, ...(effect.text.mode === 'custom' && { textAt: effect.text.at }), ...(effect.text.mode === 'now' && { textAt: new Date(record.updatedAt).toISOString() }) } : {};
-      const payload = { action: effect.action, jobId: args.jobId, jobAddress: record.jobAddress || args.jobId,
-        reportDate: record.reportDate || '', reportTime: record.reportTime || '', reportEndDate: record.reportEndDate || '', reportEndTime: record.reportEndTime || '',
-        contactId: w.id, workerName: w.name, workerPhone: w.phone, ...stablePlan,
-        ...(effect.action === 'assign' ? { assignedWorkers: [{ contactId: w.id, workerName: w.name, workerPhone: w.phone }] }
-          : { removedWorkers: [{ contactId: w.id, workerName: w.name, workerPhone: w.phone }] }) };
-      await recordEffect(sql, { requestId, kind: 'workers', payload, effectKey: 'crew-' + i, nightly: true });
-    }
     await syncJob(sql, args.jobId, { mode: 'due', why: 'hold' });
     await refreshTimer(sql);
     return json({ ok: true, written: true, jobId: args.jobId, version: record.version, replayed: result.replayed === true });
