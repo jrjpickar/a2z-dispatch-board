@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeCrewRoster, crewRoster, checkCrewChange, crewPreviewToken, logCrewChange, crewTextRecipients, defaultCrewTiming, queueCrewEffects, prepareOrReplay } from '../lib/crew-ops.mjs';
+import { mergeCrewRoster, crewRoster, checkCrewChange, crewPreviewToken, logCrewChange, crewTextRecipients, defaultCrewTiming, queueCrewEffects, prepareOrReplay, crewRecipientIds } from '../lib/crew-ops.mjs';
 
 const raw = { labor: [
   { id: 'w1', name: 'Alex Sample', phone: '555-010-1000', tags: ['lead'] },
@@ -123,7 +123,17 @@ test('concurrent confirmation replays a commit that made preflight stale', async
 });
 test('preview token binds the notified recipient set', () => {
   const args = { workerIds: ['w1'] };
-  const data = { view: view(), selected: [roster[0]], recipients: ['Alex Sample'] };
+  const data = { view: view(), selected: [roster[0]], recipientIds: ['w1'] };
   assert.notEqual(crewPreviewToken(args, data, [], 'test-secret'),
-    crewPreviewToken(args, { ...data, recipients: [] }, [], 'test-secret'));
+    crewPreviewToken(args, { ...data, recipientIds: [] }, [], 'test-secret'));
+});
+test('removal recipient IDs distinguish equal names and reject a changed notification snapshot', () => {
+  const a = { ...roster[0], name: 'Same Name' };
+  const b = { ...roster[1], name: 'Same Name' };
+  const args = { action: 'remove', workerIds: [a.key, b.key], text: { mode: 'default' } };
+  const ids = crewRecipientIds(args, [a, b], view(), [{ id: a.id, name: a.name }]);
+  assert.deepEqual(ids, [a.key]);
+  const data = { view: view(), selected: [a, b], recipientIds: ids };
+  assert.notEqual(crewPreviewToken(args, data, [], 'test-secret'),
+    crewPreviewToken(args, { ...data, recipientIds: [a.key, b.key] }, [], 'test-secret'));
 });

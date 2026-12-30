@@ -2,7 +2,7 @@ import { timingSafeEqual, createHash } from 'node:crypto';
 import { db, ensureSchema } from './db.mjs';
 import { authorizeRead, authorizeWrite, readPayload, json, errorResponse } from '../../lib/http.mjs';
 import { StateError } from '../../lib/state.mjs';
-import { checkCrewChange, loadCrewData, crewPreviewToken, logCrewChange, crewTextRecipients, defaultCrewTiming, queueCrewEffects, prepareOrReplay } from '../../lib/crew-ops.mjs';
+import { checkCrewChange, loadCrewData, crewPreviewToken, logCrewChange, crewTextRecipients, crewRecipientIds, defaultCrewTiming, queueCrewEffects, prepareOrReplay } from '../../lib/crew-ops.mjs';
 import { saveState } from '../../lib/store.mjs';
 import { syncJob, ensureHoldTables, notifiedOnJob } from '../../lib/daily-dispatch.mjs';
 import { refreshTimer } from '../../lib/hold-timer.mjs';
@@ -33,8 +33,9 @@ async function inspect(sql, args) {
   }
   if (args.text.mode === 'custom') textPlan(data.job, { textAtMode: 'custom', textAt: args.text.at });
   const notified = args.action === 'remove' && args.text.mode !== 'none' ? await notifiedOnJob(sql, args.jobId) : [];
-  const recipients = crewTextRecipients(args, checked.selected, data.view, notified);
-  const inspected = { ...data, ...checked, recipients };
+  const recipientIds = crewRecipientIds(args, checked.selected, data.view, notified);
+  const recipients = checked.selected.filter(w => recipientIds.includes(w.key)).map(w => w.name);
+  const inspected = { ...data, ...checked, recipients, recipientIds };
   return { ...inspected, token: tokenFor(args, inspected, checked.warnings) };
 }
 export default async function handler(request) {
@@ -84,7 +85,9 @@ export default async function handler(request) {
           ...(args.text.mode !== 'none' && w.phone && { textAtMode: args.text.mode, ...(args.text.mode === 'custom' && { textAt: args.text.at }) }) }) }));
       const payload = { action: args.action === 'add' ? 'assign' : 'remove', jobId: args.jobId, expectedVersion: args.version, requestId,
         [args.action === 'add' ? 'crewChanges' : 'removedWorkers']: workers };
-      const effect = { action: payload.action, workers, text: args.text };
+      const effectWorkers = args.action === 'remove'
+        ? workers.filter((w, i) => data.recipientIds.includes(selected[i].key)) : workers;
+      const effect = { action: payload.action, workers: effectWorkers, text: args.text };
       await ensureHoldTables(sql);
       result = await saveState(sql, 'job', payload, {
         contract: data.job.jobType === 'contract' || Boolean(data.job.projectConfiguredAt),
