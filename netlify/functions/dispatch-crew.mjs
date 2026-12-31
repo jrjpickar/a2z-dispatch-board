@@ -1,0 +1,114 @@
+import { timingSafeEqual, createHash } from 'node:crypto';
+import { db, ensureSchema } from './db.mjs';
+import { authorizeRead, authorizeWrite, readPayload, json, errorResponse } from '../../lib/http.mjs';
+import { StateError } from '../../lib/state.mjs';
+import { checkCrewChange, loadCrewData, crewPreviewToken, logCrewChange, crewTextRecipients, crewRecipientIds, defaultCrewTiming, queueCrewEffects, prepareOrReplay } from '../../lib/crew-ops.mjs';
+import { saveState } from '../../lib/store.mjs';
+import { syncJob, ensureHoldTables, notifiedOnJob } from '../../lib/daily-dispatch.mjs';
+import { refreshTimer } from '../../lib/hold-timer.mjs';
+import rosterHandler from './roster.mjs';
+import { sessionFromRequest } from '../../lib/session.mjs';
+
+const digest = s => createHash('sha256').update(s).digest('hex');
+function input(body) {
+  const jobId = String(body.jobId || '');
+  if (!/^[A-Za-z0-9_-]{1,160}$/.test(jobId)) throw new StateError('Invalid jobId');
+  const text = { mode: body.text?.mode || 'default', ...(body.text?.mode === 'custom' ? { at: body.text.at } : {}) };
+  return { jobId, action: body.action, version: body.version, workerIds: body.workerIds, text,
+    confirmConflict: body.confirmConflict === true, confirmOverage: body.confirmOverage === true };
+}
+function tokenFor(args, data, warnings) {
+  if (!process.env.STATE_SYNC_TOKEN) throw new StateError('Crew confirmation is not configured.', 503);
+  return crewPreviewToken(args, data, warnings, process.env.STATE_SYNC_TOKEN);
+}
+function equalToken(a, b) {
+  return typeof a === 'string' && /^[a-f0-9]{64}$/.test(a) && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
+async function inspect(sql, args) {
+  const data = await loadCrewData(sql, args.jobId);
+  const checked = checkCrewChange(args, data.job, data.roster, data.view);
+  if (args.action === 'add' && (data.job.jobType === 'contract' || data.job.projectConfiguredAt)) {
+    const [schedule] = await sql`select data from project_schedules where job_id = ${args.jobId}`;
+    if (!schedule?.data?.start || !schedule.data.phases?.some(p => p.on !== false)) throw new StateError('Save the Project Schedule before assigning crew.', 409);
+  }
+  if (args.text.mode === 'custom') textPlan(data.job, { textAtMode: 'custom', textAt: args.text.at });
+  const notified = args.action === 'remove' && args.text.mode !== 'none' ? await notifiedOnJob(sql, args.jobId) : [];
+  const recipientIds = crewRecipientIds(args, checked.selected, data.view, notified);
+  const recipients = checked.selected.filter(w => recipientIds.includes(w.key)).map(w => w.name);
+  const inspected = { ...data, ...checked, recipients, recipientIds };
+  return { ...inspected, token: tokenFor(args, inspected, checked.warnings) };
+}
+export default async function handler(request) {
+  try {
+    const url = new URL(request.url);
+    if (request.method === 'GET') {
+      await authorizeRead(request);
+      const jobId = url.searchParams.get('jobId') || '', date = url.searchParams.get('date') || '';
+      if (!/^[A-Za-z0-9_-]{1,160}$/.test(jobId) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new StateError('A jobId and date are required');
+      // Reuse the board's cached roster source and refresh policy.
+      const rosterUrl = new URL('/api/roster?kind=labor', request.url);
+      const refreshed = await rosterHandler(new Request(rosterUrl, { headers: request.headers }));
+      if (!refreshed.ok) throw new StateError('The labor roster is unavailable. Try again.', 503);
+      const sql = db(); await ensureSchema(sql);
+      return json((await loadCrewData(sql, jobId, date)).view);
+    }
+    if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+    const body = await readPayload(request);
+    if (!['preview', 'confirm'].includes(body.op)) throw new StateError('Invalid operation');
+    if (body.op === 'confirm') await authorizeWrite(request); else await authorizeRead(request);
+    const args = input(body), sql = db(); await ensureSchema(sql);
+    await ensureHoldTables(sql);
+    if (body.op === 'preview') {
+      const data = await inspect(sql, args);
+      return json({ ok: true, written: false, jobId: args.jobId, version: args.version, warnings: data.warnings,
+        confirmToken: data.token, text: { mode: args.text.mode, ...(args.text.at && { at: args.text.at }),
+          recipients: data.recipients,
+          timing: args.text.mode === 'default' ? args.action === 'remove' ? 'The board texts notified workers now.' : defaultCrewTiming(data.job) : args.text.mode === 'none' ? 'No text will be sent.' : args.text.mode === 'now' ? 'The board sends now.' : args.text.at } });
+    }
+    if (typeof body.confirmToken !== 'string' || !/^[a-f0-9]{64}$/.test(body.confirmToken)) throw new StateError('Run the preview first.');
+    const requestId = 'crew-' + digest(JSON.stringify([args, body.confirmToken]));
+    const prepared = await prepareOrReplay(async () => {
+      const [row] = await sql`select result from dispatch_requests where request_id = ${requestId}`;
+      return row?.result;
+    }, async () => {
+      const data = await inspect(sql, args);
+      if (!equalToken(body.confirmToken, data.token)) throw new StateError('Crew changed. Review the preview again.', 409);
+      if (!data.allowed) throw new StateError('Confirm the conflict or crew size warning first.', 409);
+      return data;
+    });
+    let result = prepared.result;
+    if (!result) {
+      const data = prepared.data;
+      const selected = data.selected.filter(w => args.action === 'remove' || data.view.workers.find(v => v.id === w.key).status !== 'assigned_here');
+      const workers = selected.map(w => ({ id: w.id, name: w.name, phone: w.phone,
+        ...(args.action === 'add' && { dontText: args.text.mode === 'none' || !w.phone,
+          ...(args.text.mode !== 'none' && w.phone && { textAtMode: args.text.mode, ...(args.text.mode === 'custom' && { textAt: args.text.at }) }) }) }));
+      const payload = { action: args.action === 'add' ? 'assign' : 'remove', jobId: args.jobId, expectedVersion: args.version, requestId,
+        [args.action === 'add' ? 'crewChanges' : 'removedWorkers']: workers };
+      const effectWorkers = args.action === 'remove'
+        ? workers.filter((w, i) => data.recipientIds.includes(selected[i].key)) : workers;
+      const effect = { action: payload.action, workers: effectWorkers, text: args.text };
+      await ensureHoldTables(sql);
+      result = await saveState(sql, 'job', payload, {
+        contract: data.job.jobType === 'contract' || Boolean(data.job.projectConfiguredAt),
+        crewGuard: async tx => {
+          const fresh = await inspect(tx, args);
+          if (!equalToken(body.confirmToken, fresh.token) || !fresh.allowed) throw new StateError('Crew changed. Review the preview again.', 409);
+        },
+        afterSave: async (tx, r) => {
+          await logCrewChange(tx, sessionFromRequest(request), payload.action === 'assign' ? 'Assigned' : 'Removed',
+            { ...r.record, jobId: args.jobId }, workers);
+          await queueCrewEffects(tx, requestId, args.jobId, r.record, effect);
+        },
+        decorateResult: r => { r.crewEffect = effect; }
+      });
+    }
+    await ensureHoldTables(sql);
+    const effect = result.crewEffect;
+    if (!effect) throw new StateError('Crew save record is incomplete.', 409);
+    const record = result.record;
+    await syncJob(sql, args.jobId, { mode: 'due', why: 'hold' });
+    await refreshTimer(sql);
+    return json({ ok: true, written: true, jobId: args.jobId, version: record.version, replayed: result.replayed === true });
+  } catch (error) { return errorResponse(error); }
+}

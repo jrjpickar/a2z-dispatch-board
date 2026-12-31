@@ -1,3 +1,13 @@
+[[redirects]]
+  from = "/api/ops/dispatch/roster"
+  to = "/.netlify/functions/dispatch-crew"
+  status = 200
+
+[[redirects]]
+  from = "/api/ops/dispatch/crew"
+  to = "/.netlify/functions/dispatch-crew"
+  status = 200
+
 [build]
   publish = "public"
   functions = "netlify/functions"
