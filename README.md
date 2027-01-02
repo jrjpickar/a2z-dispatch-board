@@ -1,5 +1,12 @@
 # A2Z Dispatch 1.9
 
+## Day ready meters and drag to pick crew (Jan 1, 2027)
+
+- Labor Dispatch shows **Today ready** and **Tomorrow ready**. A job is ready with a saved report time and a full crew. Jobs with no crew size are counted as not ready and named under the meter.
+- **Next job to finish** jumps to the next job on screen that is not ready. **Hide ready jobs** leaves only the rest.
+- **Drag a worker** from the roster onto a job to open its picker with that worker ticked. Nothing is assigned or texted until the picker's button is pressed. Mouse only; on phones use **+ Assign crew**.
+- No server, database or Make change.
+
 ## Logistics: one row per move, date and time save themselves (Jan 1, 2027)
 
 - Each move is one short row: job, date and time, driver and vehicle, status. Moves that need something come first in their day group. Rentals and Contract lanes stack.
