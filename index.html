@@ -1363,6 +1363,29 @@
   }
 
   /* ---------- Dashboard dark mode ---------- */
+  /* ---------- Day ready meters, next job, drag a worker onto a job ---------- */
+  .day-ready{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:stretch;margin:10px 14px 0}
+  .day-ready-meter{display:grid;grid-template-columns:1fr auto;align-content:center;gap:4px 10px;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}
+  .day-ready-meter strong{font:700 16px 'IBM Plex Mono',monospace;text-align:right;white-space:nowrap}
+  .day-ready-bar{grid-column:1/-1;display:block;height:6px;border-radius:99px;background:var(--grey-light);overflow:hidden}
+  .day-ready-bar i{display:block;height:100%;width:0;background:var(--orange);transition:width .3s}
+  .day-ready-meter.all-set .day-ready-bar i{background:#16a34a}
+  .day-ready-meter.all-set strong{color:#16a34a}
+  .day-ready-meter small{grid-column:1/-1;font-size:11px;color:var(--ink-soft)}
+  .day-ready-meter small:empty{display:none}
+  .day-ready-actions{display:flex;flex-wrap:wrap;align-content:center;gap:8px;max-width:340px}
+  .day-ready-actions button{padding:9px 12px;min-height:38px;background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius);font:600 12px 'Inter',sans-serif;cursor:pointer}
+  .day-ready-actions button:hover{border-color:var(--orange)}
+  .day-ready-actions button[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#fff}
+  #readyMsg{flex-basis:100%;font-size:12px;color:var(--ink-soft)}
+  #readyMsg:empty{display:none}
+  body.ready-hidden #jobsBody tr[data-ready="yes"]{display:none!important}
+  #jobsBody tr.ready-next>td,#jobsBody tr.worker-over>td{background:var(--orange-tint-soft)}
+  #jobsBody tr.ready-next,#jobsBody tr.worker-over{outline:2px solid var(--orange);outline-offset:-2px}
+  #rosterList li[draggable="true"]{cursor:grab}
+  @media(max-width:760px){.day-ready{grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:10px}.day-ready-actions{grid-column:1/-1;max-width:none}.day-ready-actions button{flex:1}.day-ready-meter{grid-template-columns:minmax(0,1fr);padding:10px}.day-ready-meter strong{text-align:left}}
+  @media(prefers-reduced-motion:reduce){.day-ready-bar i{transition:none}}
+
   body.dark-mode {
     --bg:#151719; --card:#222427; --stripe:#292c2f; --border:#3b3f43;
     --ink:#f1f3f4; --ink-soft:#b3b8bd; --grey:#a4a9ae;
@@ -2286,6 +2309,16 @@ body #jobsTable.split-board tr[data-job-row]:hover,body #logisticsDispatchView .
 <div class="dispatch-view" id="laborDispatchView">
 
 <div id="backendStatus" style="display:none; margin:10px 14px; padding:10px 12px; border:1px solid var(--danger); background:#fbeae7; color:var(--danger); font-size:12px; white-space:pre-wrap;"></div>
+
+<section class="day-ready" id="dayReady" aria-label="Jobs ready by day">
+  <div class="day-ready-meter" id="readyTodayBox"><span class="label-caps">Today ready</span><strong id="readyToday">-</strong><span class="day-ready-bar" aria-hidden="true"><i></i></span><small></small></div>
+  <div class="day-ready-meter" id="readyTomorrowBox"><span class="label-caps">Tomorrow ready</span><strong id="readyTomorrow">-</strong><span class="day-ready-bar" aria-hidden="true"><i></i></span><small></small></div>
+  <div class="day-ready-actions">
+    <button type="button" id="readyNextBtn">Next job to finish</button>
+    <button type="button" id="readyOnlyBtn" aria-pressed="false">Hide ready jobs</button>
+    <span id="readyMsg" role="status"></span>
+  </div>
+</section>
 
 <div class="status-strip">
   <div class="status-card available">
@@ -4348,7 +4381,7 @@ function renderRoster() {
     const effectiveStatus = getEffectiveLaborStatus(w, liveBookedRoster);
     const tagKey = rosterTagKey(w), picked = rosterTagMode && rosterTagPicks.has(tagKey);
     return `
-    <li${rosterTagMode ? ` data-tag-key="${escapeAttr(tagKey)}" class="${picked ? 'tag-picked' : ''}" role="checkbox" aria-checked="${picked}" tabindex="0"` : ''}>
+    <li${rosterTagMode || !w.phone ? '' : ` draggable="true" data-drag-worker="${escapeAttr(w.name)}" title="Drag onto a job to pick ${escapeAttr(w.name)}"`}${rosterTagMode ? ` data-tag-key="${escapeAttr(tagKey)}" class="${picked ? 'tag-picked' : ''}" role="checkbox" aria-checked="${picked}" tabindex="0"` : ''}>
       <div class="worker-main">
         ${rosterTagMode ? `<input type="checkbox" class="roster-tag-check" tabindex="-1" aria-hidden="true"${picked ? ' checked' : ''}>` : ''}<span class="worker-avatar${effectiveStatus === 'available' ? '' : ' is-booked'}" aria-hidden="true">${escapeAttr(workerInitials(w.name))}</span>
         <div>
@@ -4612,7 +4645,71 @@ function renderJobs(allJobs) {
   restoreTimeEdits(timeEdits);
   restoreCrewPicker(pickerState);
   enhanceQuarterTimes(document.getElementById('jobsBody'));
+  renderDayReady(allJobs);
 }
+/* ---------- Day ready. Ready = saved report time and a full crew (same rule as Crew view). ---------- */
+function isJobReady(job) { return hasSavedJobTimes(job) && hasFullLaborCrew(job); }
+function dayReadySummary(jobs, date) {
+  const day = jobs.filter(j => !isClosedOnBoard(j) && getReportDate(j) === date);
+  const noSize = day.filter(j => !(Number(getSharedState(j)?.crewSize ?? j.crewSize) > 0)).length;
+  return { total: day.length, ready: day.filter(isJobReady).length, noSize };
+}
+function renderDayReady(allJobs) {
+  const jobs = allJobs || [], today = toLocalYMD(new Date());
+  for (const [id, date] of [['readyToday', today], ['readyTomorrow', addDaysYMD(today, 1)]]) {
+    const box = document.getElementById(id + 'Box'), s = dayReadySummary(jobs, date);
+    // No job list at all can mean it has not loaded: show a dash, never zero.
+    box.querySelector('strong').textContent = !jobs.length ? '-' : s.total ? `${s.ready} of ${s.total}` : 'No jobs';
+    box.querySelector('i').style.width = s.total ? Math.round(s.ready / s.total * 100) + '%' : '0';
+    box.querySelector('small').textContent = s.noSize ? `${s.noSize} ${s.noSize === 1 ? 'job needs' : 'jobs need'} a crew size` : '';
+    box.classList.toggle('all-set', s.total > 0 && s.ready === s.total);
+  }
+  for (const row of document.querySelectorAll('#jobsBody tr[data-job-row]')) {
+    const job = jobs.find(j => j.id === row.dataset.jobRow);
+    row.dataset.ready = job && !isClosedOnBoard(job) && isJobReady(job) ? 'yes' : 'no';
+  }
+}
+let readyLastJob = '';
+document.getElementById('readyNextBtn').addEventListener('click', () => {
+  const msg = document.getElementById('readyMsg');
+  const rows = [...document.querySelectorAll('#jobsBody tr[data-ready="no"]')].filter(r => r.getClientRects().length);
+  rows.forEach(r => r.classList.remove('ready-next'));
+  if (!rows.length) { msg.textContent = 'No job on screen needs work.'; return; }
+  const row = rows[(rows.findIndex(r => r.dataset.jobRow === readyLastJob) + 1) % rows.length];
+  readyLastJob = row.dataset.jobRow;
+  row.classList.add('ready-next');
+  row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const job = (dashboardData.jobs || []).find(j => j.id === readyLastJob);
+  msg.textContent = !job ? '' : !hasSavedJobTimes(job) ? 'This job needs a saved time.' : 'This job needs crew or a crew size.';
+});
+document.getElementById('readyOnlyBtn').addEventListener('click', e => {
+  const on = document.body.classList.toggle('ready-hidden');
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+});
+/* Drag a worker from the roster onto a job: opens that job's picker with the worker ticked.
+   Nothing is assigned or texted until the picker's own button is pressed. */
+function tickDraggedWorker(row, name) {
+  const msg = document.getElementById('readyMsg');
+  const toggle = row.querySelector('.crew-assign-toggle');
+  if (!toggle) { msg.textContent = 'Crew cannot be added to this job yet. Check its time and schedule.'; return; }
+  if (!row.querySelector('.crew-assign-panel.open')) toggle.click();
+  const box = [...row.querySelectorAll('.crew-worker-select')].find(c => c.dataset.name === name);
+  if (!box || box.closest('.is-booked')) { msg.textContent = `${name} is booked that day or already on this job. Use Split day in the picker.`; return; }
+  if (!box.checked) box.click();
+  msg.textContent = `${name} is ticked. Press the assign button to finish.`;
+}
+document.getElementById('rosterList').addEventListener('dragstart', e => {
+  const name = e.target.closest?.('li')?.dataset.dragWorker;
+  if (name) e.dataTransfer.setData('text/x-a2z-worker', name);
+});
+['dragover', 'dragleave', 'drop'].forEach(type => document.getElementById('jobsBody').addEventListener(type, e => {
+  const row = e.target.closest?.('tr[data-job-row]');
+  if (!row || !e.dataTransfer.types.includes('text/x-a2z-worker') || document.body.classList.contains('is-viewer')) return;
+  if (type === 'dragleave') { row.classList.remove('worker-over'); return; }
+  e.preventDefault();
+  row.classList.toggle('worker-over', type === 'dragover');
+  if (type === 'drop') tickDraggedWorker(row, e.dataTransfer.getData('text/x-a2z-worker'));
+}));
 /* Quarter hour time picker. Browsers' own time dial ignores 15 minute steps in
    some cases, so every <input type="time" step="900"> gets three small menus
    (hour, :00 :15 :30 :45, AM/PM). The real input stays (hidden) and keeps the
