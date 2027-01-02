@@ -1,5 +1,12 @@
 # A2Z Dispatch 1.9
 
+## Logistics: one row per move, date and time save themselves (Jan 1, 2027)
+
+- Each move is one short row: job, date and time, driver and vehicle, status. Moves that need something come first in their day group. Rentals and Contract lanes stack.
+- **Details** on a row shows the move, value, route, notes, loads and the dump truck picker.
+- **No Lock button.** Date and time save when you leave the pair or press Enter, and only when both are filled in. Half filled shows "Not saved" and the saved schedule stays. The driver picker opens once a date and time are saved.
+- The server rule and the driver time clock are unchanged.
+
 ## Text crew replaces Send now on job rows (Nov 20, 2026)
 
 - **Send now is gone from job rows.** In its place, **Text crew** opens a dropdown of the job's crew (with each worker's planned text time when one is waiting).

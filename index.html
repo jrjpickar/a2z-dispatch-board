@@ -2145,12 +2145,33 @@
 .time-color-legend i{width:9px;height:9px;display:inline-block;border-radius:50%}
 </style><style>
 #logisticsDispatchView table.logi-split{display:block;min-width:0!important;width:100%}
-.logi-split>thead{display:none}.logi-split>#logisticsMoves{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:18px;background:var(--grey-light)}
-.logi-split .lane-table tr[data-move-key]{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--grey-mid,#ddd);border-radius:9px;overflow:hidden;background:var(--white,#fff);margin-bottom:14px}
-#logisticsDispatchView .logi-split .lane-table tr[data-move-key]>td{display:block;width:auto!important;min-width:0!important;max-width:none!important;padding:12px 14px;white-space:normal;border:0;border-bottom:1px solid var(--grey-light);overflow-wrap:anywhere}
-.logi-split .lane-table tr[data-move-key]>td:before{content:attr(data-label);display:block;font:600 10px 'Inter',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);margin-bottom:7px}
-.logi-split .lane-table tr[data-move-key]>td:nth-child(1),.logi-split .lane-table tr[data-move-key]>td:nth-child(4),.logi-split .lane-table tr[data-move-key]>td:nth-child(5),.logi-split .lane-table tr[data-move-key]>td:nth-child(6),.logi-split .lane-table tr[data-move-key]>td:nth-child(7){grid-column:1/-1}
-@media(max-width:1000px){.logi-split>#logisticsMoves{grid-template-columns:1fr}}
+.logi-split>thead{display:none}.logi-split>#logisticsMoves{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:18px;background:var(--grey-light)}
+#logisticsDispatchView .logi-split .lane-table tr[data-move-key]>td:before{content:none}
+/* One row per move. Move, value, route, notes and loads sit behind Details. */
+#logisticsDispatchView table.logistics-table thead{display:none}
+#logisticsDispatchView table.logistics-table tr[data-move-key]:not(.logi-open)>td:nth-child(-n+4):not(:first-child),
+#logisticsDispatchView table.logistics-table tr[data-move-key]:not(.logi-open) :is(.logi-loads,.logistics-dump-truck-select){display:none!important}
+.logi-line{font-size:12px;font-weight:600}
+.logi-when{display:grid;gap:4px}#logisticsDispatchView .logi-when{min-width:0;max-width:100%}#logisticsDispatchView .logi-when:not(.locked) input{max-width:100%}#logisticsDispatchView .schedule-time-color:has(.logi-when){padding-right:6px}#logisticsDispatchView .logi-when input{width:100%;min-width:0;box-sizing:border-box}.logi-when-hint{color:var(--danger);font-size:11px}
+.logi-when-hint:empty{display:none}
+.logi-pickers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.logi-pickers .assignment-edit-panel,.logi-pickers .assignment-lock{margin:0}
+.logi-pickers select{width:100%;max-width:none!important}
+@media(min-width:1001px){
+  #logisticsDispatchView table.logistics-table{display:block;min-width:0;width:100%}
+  #logisticsDispatchView table.logistics-table tbody{display:block}
+  #logisticsDispatchView table.logistics-table tr:is(.job-group-header-row,.job-group-empty-row,.split-lane){display:block}
+  #logisticsDispatchView table.logistics-table tr:is(.job-group-header-row,.job-group-empty-row)>td{display:block}
+  #logisticsDispatchView table.logistics-table tr[data-move-key]{display:grid;grid-template-columns:minmax(170px,1.2fr) 150px minmax(240px,2fr) 170px;border:1px solid var(--border);border-radius:9px;margin-bottom:8px;overflow:hidden}
+  #logisticsDispatchView table.logistics-table tr[data-move-key]>td{display:block;min-width:0!important;max-width:none!important;padding:10px 12px!important;border:0!important}
+  #logisticsDispatchView table.logistics-table tr[data-move-key]>td:nth-child(1){grid-area:1/1}
+  #logisticsDispatchView table.logistics-table tr[data-move-key]>td:nth-child(5){grid-area:1/2}
+  #logisticsDispatchView table.logistics-table tr[data-move-key]>td:nth-child(6){grid-area:1/3}
+  #logisticsDispatchView table.logistics-table tr[data-move-key]>td:nth-child(7){grid-area:1/4}
+  #logisticsDispatchView table.logistics-table tr[data-move-key].logi-open>td:nth-child(2){grid-area:2/1/3/3}
+  #logisticsDispatchView table.logistics-table tr[data-move-key].logi-open>td:nth-child(3){grid-area:2/3}
+  #logisticsDispatchView table.logistics-table tr[data-move-key].logi-open>td:nth-child(4){grid-area:2/4}
+}
 </style>
 <style id="split-theme-polish">
 /* Keep dispatch rows steady as the pointer moves across them. */
@@ -9446,9 +9467,8 @@ function renderLogistics() {
     const backendScheduleLocked = ['scheduled', 'assigned', 'ready', 'en_route', 'en route', 'in_transit', 'in transit'].includes(String(m.status || '').toLowerCase()) && date && time;
     // A move booked with a date and time (Book Job add-on, Book Container) counts as saved: no re-save needed.
     const scheduleLocked = scheduleOverride?.locked === false ? false : Boolean((scheduleOverride && scheduleOverride.locked) || backendScheduleLocked || (m.scheduledDate && m.scheduledTime) || (m.requestedDate && m.requestedTime));
-    const scheduleCell = scheduleLocked
-      ? `<div class="time-edit-wrap locked"><span>${escapeLogisticsHtml(date || 'N/A')}<br>${escapeLogisticsHtml(time || 'N/A')}</span><button type="button" class="time-unlock logistics-schedule-edit" data-move-id="${escapeLogisticsHtml(moveKey)}">Edit</button></div>`
-      : `<div class="time-edit-wrap"><input type="date" class="report-date-input mono logistics-date-input" value="${escapeLogisticsHtml(date)}"><input type="time" class="report-time-input mono logistics-time-input" value="${escapeLogisticsHtml(time)}"><button type="button" class="end-save logistics-schedule-lock" data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}">Lock</button></div>`;
+    const draft = logisticsScheduleDrafts.get(moveKey) || { date, time };
+    const scheduleCell = `<div class="time-edit-wrap logi-when" data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}" data-date="${escapeLogisticsHtml(date)}" data-time="${escapeLogisticsHtml(time)}"><input type="date" class="report-date-input mono logistics-date-input" aria-label="Move date" value="${escapeLogisticsHtml(draft.date)}"><input type="time" class="report-time-input mono logistics-time-input" aria-label="Move time" value="${escapeLogisticsHtml(draft.time)}"><small class="logi-when-hint" aria-live="polite">${logisticsScheduleHint(draft, { date, time })}</small></div>`;
     const status = m.status || 'Unassigned', statusCls = logisticsStatusClass(status);
     const contact = m.contact || {};
     const contactName = contact.companyName || m.companyName || contact.name || m.clientName || '';
@@ -9490,15 +9510,15 @@ function renderLogistics() {
     const driverEditing = Boolean(window.logisticsDriverEdit[moveKey]);
     const assetEditing = Boolean(window.logisticsAssetEdit[moveKey]);
     const removeDriver = (assignedDriverId || assignedDriverName) ? `<button class="job-stage-btn cancel logistics-remove-driver" data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}" data-driver-id="${escapeLogisticsHtml(assignedDriverId)}" data-driver-name="${escapeLogisticsHtml(assignedDriverName)}">Remove Driver</button>` : '';
-    const driverEditor = `<div class="assignment-edit-panel"><div class="assignment-edit-head"><span>Edit driver</span><button type="button" class="job-stage-btn logistics-done-driver" data-move-id="${escapeLogisticsHtml(moveKey)}">Done</button></div><div class="job-stage-actions"><select class="logistics-driver-select" aria-label="Select driver" ${scheduleLocked ? '' : 'disabled'}><option value="">${scheduleLocked ? 'Select driver…' : 'Lock schedule first'}</option>${availableDriverOptions}</select><button class="job-stage-btn edit logistics-assign-driver one-tap-btn" hidden data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}" ${scheduleLocked ? '' : 'disabled'}>Assign</button>${removeDriver}</div></div>`;
-    const driverAssignment = assignable ? ((assignedDriverId || assignedDriverName) && !driverEditing ? `<div class="assignment-lock"><span class="assignment-lock-copy"><span class="assignment-lock-label">Driver locked</span><span class="assignment-lock-value">${escapeLogisticsHtml(assignedDriverName || assignedDriverId)}</span></span><button type="button" class="job-stage-btn edit logistics-edit-driver" data-move-id="${escapeLogisticsHtml(moveKey)}">Edit Driver</button></div>` : driverEditor) : '';
+    const driverEditor = `<div class="assignment-edit-panel">${driverEditing ? `<div class="assignment-edit-head"><span>Edit driver</span><button type="button" class="job-stage-btn logistics-done-driver" data-move-id="${escapeLogisticsHtml(moveKey)}">Done</button></div>` : ''}<div class="job-stage-actions"><select class="logistics-driver-select" aria-label="Select driver" ${scheduleLocked ? '' : 'disabled'}><option value="">${scheduleLocked ? 'Select driver…' : 'Add date and time first'}</option>${availableDriverOptions}</select><button class="job-stage-btn edit logistics-assign-driver one-tap-btn" hidden data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}" ${scheduleLocked ? '' : 'disabled'}>Assign</button>${removeDriver}</div></div>`;
+    const driverAssignment = assignable ? ((assignedDriverId || assignedDriverName) && !driverEditing ? `<div class="assignment-lock"><span class="assignment-lock-copy"><span class="assignment-lock-label">Driver</span><span class="assignment-lock-value">${escapeLogisticsHtml(assignedDriverName || assignedDriverId)}</span></span><button type="button" class="job-stage-btn edit logistics-edit-driver" data-move-id="${escapeLogisticsHtml(moveKey)}">Change</button></div>` : driverEditor) : '';
     const assignedAssetEditors = assignedAssets.map(asset => `<span class="assignment-edit-item"><span>${escapeLogisticsHtml(asset.name || asset.assetName || asset.id || asset.assetId)}</span><button type="button" class="job-stage-btn cancel logistics-remove-asset" data-move-id="${escapeLogisticsHtml(moveKey)}" data-asset-id="${escapeLogisticsHtml(asset.id || asset.assetId || '')}">Remove</button></span>`).join('');
-    const assetEditor = `<div class="assignment-edit-panel"><div class="assignment-edit-head"><span>Edit vehicle</span><button type="button" class="job-stage-btn logistics-done-asset" data-move-id="${escapeLogisticsHtml(moveKey)}">Done</button></div>${assignedAssetEditors ? `<div class="assignment-edit-items">${assignedAssetEditors}</div>` : ''}<div class="job-stage-actions"><select class="logistics-asset-select" aria-label="Select asset"><option value="">${assignedAssets.length ? 'Add another vehicle…' : 'Select vehicle…'}</option>${availableAssetOptions}</select><button class="job-stage-btn edit logistics-assign-asset one-tap-btn" hidden data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}">Add Vehicle</button></div><div class="job-stage-actions"><select class="logistics-dump-truck-select" aria-label="Select dump truck"><option value="">${availableDumpTruckOptions ? 'Select dump truck…' : 'No dump trucks available'}</option>${availableDumpTruckOptions}</select><button class="job-stage-btn edit logistics-assign-asset one-tap-btn" hidden data-asset-kind="dump-truck" data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}" ${availableDumpTruckOptions ? '' : 'disabled'}>Add Dump Truck</button></div></div>`;
-    const assetAssignment = assignable ? (assignedAssets.length && !assetEditing ? `<div class="assignment-lock"><span class="assignment-lock-copy"><span class="assignment-lock-label">Vehicle locked</span><span class="assignment-lock-value">${escapeLogisticsHtml(assignedAssetDisplay)}</span></span><button type="button" class="job-stage-btn edit logistics-edit-asset" data-move-id="${escapeLogisticsHtml(moveKey)}">Edit Vehicle</button></div>` : assetEditor) : '';
+    const assetEditor = `<div class="assignment-edit-panel">${assetEditing ? `<div class="assignment-edit-head"><span>Edit vehicle</span><button type="button" class="job-stage-btn logistics-done-asset" data-move-id="${escapeLogisticsHtml(moveKey)}">Done</button></div>` : ''}${assignedAssetEditors ? `<div class="assignment-edit-items">${assignedAssetEditors}</div>` : ''}<div class="job-stage-actions"><select class="logistics-asset-select" aria-label="Select asset"><option value="">${assignedAssets.length ? 'Add another vehicle…' : 'Select vehicle…'}</option>${availableAssetOptions}</select><button class="job-stage-btn edit logistics-assign-asset one-tap-btn" hidden data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}">Add Vehicle</button></div><div class="job-stage-actions"><select class="logistics-dump-truck-select" aria-label="Select dump truck"><option value="">${availableDumpTruckOptions ? 'Select dump truck…' : 'No dump trucks available'}</option>${availableDumpTruckOptions}</select><button class="job-stage-btn edit logistics-assign-asset one-tap-btn" hidden data-asset-kind="dump-truck" data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}" ${availableDumpTruckOptions ? '' : 'disabled'}>Add Dump Truck</button></div></div>`;
+    const assetAssignment = assignable ? (assignedAssets.length && !assetEditing ? `<div class="assignment-lock"><span class="assignment-lock-copy"><span class="assignment-lock-label">Vehicle</span><span class="assignment-lock-value">${escapeLogisticsHtml(assignedAssetDisplay)}</span></span><button type="button" class="job-stage-btn edit logistics-edit-asset" data-move-id="${escapeLogisticsHtml(moveKey)}">Change</button></div>` : assetEditor) : '';
     const targetType = logisticsTargetType(m);
     const canUnschedule = !terminal && Boolean(scheduleLocked || date || assignedDriverName || assignedAssets.length);
     const actionData = `data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}" data-target-type="${targetType}"`;
-    const actions = terminal ? '' : `${driverAssignment}${assetAssignment}<div class="job-stage-actions logistics-primary-actions"><button class="job-stage-btn complete logistics-action" data-action="complete" ${actionData}>Complete</button><details class="logi-more" data-more-key="${escapeLogisticsHtml(moveKey)}"${logisticsMoreOpen === moveKey ? ' open' : ''}><summary class="job-stage-btn edit">More</summary><div class="logi-more-menu"><button type="button" class="job-stage-btn edit logistics-action" data-action="edit" ${actionData}>Edit details</button><button type="button" class="job-stage-btn reset logistics-action" data-action="reset" ${actionData}>EOD Sheet</button>${canUnschedule ? `<button type="button" class="job-stage-btn edit logistics-unschedule" data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}" title="Clear this move's time, driver and vehicles. It moves to Unscheduled.">Unschedule</button>` : ''}<button type="button" class="job-stage-btn cancel logistics-action" data-action="cancel" ${actionData}>Cancel move</button></div></details></div>`;
+    const actions = terminal ? '' : `<div class="job-stage-actions logistics-primary-actions"><button class="job-stage-btn complete logistics-action" data-action="complete" ${actionData}>Complete</button><details class="logi-more" data-more-key="${escapeLogisticsHtml(moveKey)}"${logisticsMoreOpen === moveKey ? ' open' : ''}><summary class="job-stage-btn edit">More</summary><div class="logi-more-menu"><button type="button" class="job-stage-btn edit logistics-action" data-action="edit" ${actionData}>Edit details</button><button type="button" class="job-stage-btn reset logistics-action" data-action="reset" ${actionData}>EOD Sheet</button>${canUnschedule ? `<button type="button" class="job-stage-btn edit logistics-unschedule" data-id="${escapeLogisticsHtml(oppId)}" data-move-id="${escapeLogisticsHtml(moveKey)}" title="Clear this move's time, driver and vehicles. It moves to Unscheduled.">Unschedule</button>` : ''}<button type="button" class="job-stage-btn cancel logistics-action" data-action="cancel" ${actionData}>Cancel move</button></div></details></div>`;
     const none = '<span class="logi-none">None yet</span>';
     // Needs attention (today and tomorrow only): no saved time, no driver, no vehicle.
     const watch = assignable && (groupKey === 'today' || groupKey === 'tomorrow');
@@ -9514,7 +9534,7 @@ function renderLogistics() {
     const sugDriver = sug && needDriver ? drivers.find(d => !/maint|service/.test(String(d.status || '')) && d.name === sug.driverName) : null;
     const sugAsset = sug && needVehicle ? availableAssets.find(a => sug.assetIds.includes(String(a.id || a.assetId || ''))) : null;
     const suggestBtn = sugDriver || sugAsset
-      ? `<button type="button" class="logi-suggest" data-move-id="${escapeLogisticsHtml(moveKey)}" data-driver-key="${sugDriver ? escapeLogisticsHtml(logisticsDriverKey(sugDriver)) : ''}" data-asset-id="${sugAsset ? escapeLogisticsHtml(sugAsset.id || sugAsset.assetId) : ''}"${sugDriver && !scheduleLocked ? ' disabled title="Save the time first"' : ''}>Use suggested: ${escapeLogisticsHtml([sugDriver && sugDriver.name, sugAsset && (sugAsset.name || sugAsset.assetName || sugAsset.id)].filter(Boolean).join(' + '))}<small>${sugDriver && !scheduleLocked ? 'Save the time first' : 'From the last move ' + (sug.why === 'job' ? 'on this job' : 'for this client')}</small></button>`
+      ? `<button type="button" class="logi-suggest" data-move-id="${escapeLogisticsHtml(moveKey)}" data-driver-key="${sugDriver ? escapeLogisticsHtml(logisticsDriverKey(sugDriver)) : ''}" data-asset-id="${sugAsset ? escapeLogisticsHtml(sugAsset.id || sugAsset.assetId) : ''}"${sugDriver && !scheduleLocked ? ' disabled title="Add date and time first"' : ''}>Use suggested: ${escapeLogisticsHtml([sugDriver && sugDriver.name, sugAsset && (sugAsset.name || sugAsset.assetName || sugAsset.id)].filter(Boolean).join(' + '))}<small>${sugDriver && !scheduleLocked ? 'Add date and time first' : 'From the last move ' + (sug.why === 'job' ? 'on this job' : 'for this client')}</small></button>`
       : '';
     const moveName = prettyMovement(movement);
     // Truck loads hauled on this move. Contract job add-ons feed the job's EOD sheet;
@@ -9523,17 +9543,20 @@ function renderLogistics() {
     const loadsValue = m.truckLoads === undefined || m.truckLoads === null || m.truckLoads === '' || (m.truckLoadsDate && m.truckLoadsDate !== date) ? '' : String(m.truckLoads);
     const loadsControl = assignable ? `<div class="logi-loads"><span>Loads</span><input type="number" class="logistics-loads-input" min="0" max="200" step="1" inputmode="numeric" value="${escapeLogisticsHtml(loadsValue)}" aria-label="Truck loads on this move"><button type="button" class="job-stage-btn edit logistics-loads-save" data-move-id="${escapeLogisticsHtml(moveKey)}">Save</button>${loadsValue !== '' ? `<small>saved${m.truckLoadsBy ? ' by ' + escapeLogisticsHtml(m.truckLoadsBy) : ''}</small>` : ''}</div>` : '';
     const moveDetail = [m.containerSize || '', equipment].filter(Boolean).join(' · ');
-    return `<tr data-source="${sourceType}" data-move-key="${escapeLogisticsHtml(moveKey)}"${flags.any ? ' class="needs-attn"' : ''}>`
+    const open = logisticsOpenRows.has(moveKey);
+    const rowClass = [flags.any ? 'needs-attn' : '', open ? 'logi-open' : ''].filter(Boolean).join(' ');
+    return `<tr data-source="${sourceType}" data-move-key="${escapeLogisticsHtml(moveKey)}" class="${rowClass}">`
       + `<td data-label="Job">${pickBox}<span class="logistics-source ${sourceType}">${escapeLogisticsHtml(sourceType === 'demo' ? 'Job add on' : sourceType === 'container' ? 'Container job' : sourceType)}</span>`
       + `<div class="logi-dest">${link ? `<a class="logistics-job-link" href="${escapeLogisticsHtml(link)}" target="_blank" rel="noopener">${escapeLogisticsHtml(sourceLabel)} ↗</a>` : escapeLogisticsHtml(sourceLabel)}</div>`
       + `${contactName ? `<div class="logi-client">${escapeLogisticsHtml(contactName)}${contactSecondary ? ` · ${escapeLogisticsHtml(contactSecondary)}` : ''}</div>` : ''}`
+      + `<div class="logi-line">${escapeLogisticsHtml([moveName, moveDetail].filter(Boolean).join(' · '))}</div>`
       + `<div class="logi-id mono">${escapeLogisticsHtml(m.moveId || m.id || '')}</div>${missingBadges}</td>`
       + `<td data-label="Move"><div class="logi-move">${escapeLogisticsHtml(moveName)}</div>${moveDetail ? `<div class="logi-detail">${escapeLogisticsHtml(moveDetail)}</div>` : ''}${terminal ? (notes ? `<div class="logi-note">${escapeLogisticsHtml(notes)}</div>` : '') : `<div class="logi-notes-edit"><textarea class="logistics-notes-input" data-move-id="${escapeLogisticsHtml(moveKey)}" rows="2" maxlength="2000" placeholder="Add notes" aria-label="Notes for this move">${escapeLogisticsHtml(notes)}</textarea><span class="logi-notes-status" aria-live="polite">${m.notesBy ? 'by ' + escapeLogisticsHtml(m.notesBy) : ''}</span></div>`}</td>`
       + `<td data-label="Value"><span class="logi-value">${escapeLogisticsHtml(standaloneValueDisplay === 'N/A' ? 'On the job' : standaloneValueDisplay)}</span></td>`
       + `<td data-label="Route" class="logistics-route">${routeDisplay}${stops.length > 1 ? `<br><span class="mono">${stops.length} stops</span>` : ''}</td>`
       + `<td data-label="Schedule" class="mono"><div class="schedule-time-color ${scheduleDateTone(date)}">${scheduleCell}</div></td>`
-      + `<td data-label="Driver & vehicle"><div class="logi-who"><span>Driver</span>${assignedDriverName ? escapeLogisticsHtml(assignedDriverName) : none}</div><div class="logi-who"><span>Vehicle</span>${assignedAssetDisplay ? escapeLogisticsHtml(assignedAssetDisplay) : none}</div>${loadsControl}${suggestBtn}</td>`
-      + `<td data-label="Status"><div class="status-line"><span class="logistics-status ${statusCls}">${escapeLogisticsHtml(String(status).replace(/_/g, ' '))}</span></div>${actions}</td></tr>`;
+      + `<td data-label="Driver & vehicle">${assignable ? `<div class="logi-pickers">${driverAssignment}${assetAssignment}</div>` : `<div class="logi-who"><span>Driver</span>${assignedDriverName ? escapeLogisticsHtml(assignedDriverName) : none}</div><div class="logi-who"><span>Vehicle</span>${assignedAssetDisplay ? escapeLogisticsHtml(assignedAssetDisplay) : none}</div>`}${loadsControl}${suggestBtn}</td>`
+      + `<td data-label="Status"><div class="status-line"><span class="logistics-status ${statusCls}">${escapeLogisticsHtml(String(status).replace(/_/g, ' '))}</span></div>${actions}<button type="button" class="job-stage-btn logi-details" data-move-id="${escapeLogisticsHtml(moveKey)}" aria-expanded="${open}">${open ? 'Hide details' : 'Details'}</button></td></tr>`;
   };
   const sectionDefs = [
     { key: 'today', label: 'Today' },
@@ -9544,7 +9567,8 @@ function renderLogistics() {
   const built = {};
   sectionDefs.forEach(({ key }) => {
     built[key] = groups[key].slice().sort((a, b) => String(a.scheduledTime || a.requestedTime || a.reportTime || '').localeCompare(String(b.scheduledTime || b.requestedTime || b.reportTime || '')))
-      .map(m => { lastLogisticsFlags = null; const html = buildLogisticsRow(m, key); return { html, flags: lastLogisticsFlags || {} }; });
+      .map(m => { lastLogisticsFlags = null; const html = buildLogisticsRow(m, key); return { html, flags: lastLogisticsFlags || {} }; })
+      .sort((a, b) => Number(Boolean(b.flags.any)) - Number(Boolean(a.flags.any)));
   });
   const watched = [...built.today, ...built.tomorrow].map(r => r.flags);
   const attn = { time: watched.filter(f => f.time).length, driver: watched.filter(f => f.driver).length, vehicle: watched.filter(f => f.vehicle).length, any: watched.filter(f => f.any).length };
@@ -9567,6 +9591,16 @@ let logisticsAttnFilter = '';
 const logisticsSelected = new Set();
 // Row "More" menu (Edit details, EOD Sheet, Unschedule, Cancel move). Stays open across board refreshes.
 let logisticsMoreOpen = '';
+const logisticsOpenRows = new Set();
+// Typed but not yet saved date/time, kept in memory so a redraw does not wipe it.
+const logisticsScheduleDrafts = new Map();
+const logisticsScheduleSaving = new Set();
+const logisticsDateReady = date => /^20\d\d-\d\d-\d\d$/.test(date);
+function logisticsScheduleHint(draft, saved) {
+  if (!draft.date && !draft.time) return saved.date || saved.time ? 'Not saved. Add date and time.' : '';
+  if (!logisticsDateReady(draft.date)) return 'Not saved. Add date.';
+  return draft.time ? '' : 'Not saved. Add time.';
+}
 function renderLogisticsAttention(attn, watchedCount) {
   const bar = document.getElementById('logisticsAttention');
   if (!watchedCount) { bar.hidden = true; return; }
@@ -10315,6 +10349,55 @@ function buildDriverLogRows(driverName, currentMove) {
   });
 }
 
+// Move date and time save themselves, only when both are filled in (leave the pair or press Enter).
+function readLogisticsScheduleDraft(wrap) {
+  return { date: wrap.querySelector('.logistics-date-input').value, time: wrap.querySelector('.logistics-time-input').value };
+}
+function noteLogisticsScheduleDraft(wrap) {
+  const draft = readLogisticsScheduleDraft(wrap), saved = { date: wrap.dataset.date, time: wrap.dataset.time };
+  if (draft.date === saved.date && draft.time === saved.time) logisticsScheduleDrafts.delete(wrap.dataset.moveId);
+  else logisticsScheduleDrafts.set(wrap.dataset.moveId, draft);
+  return { draft, saved };
+}
+async function saveLogisticsSchedule(wrap) {
+  const moveId = wrap.dataset.moveId;
+  const { draft: { date, time }, saved } = noteLogisticsScheduleDraft(wrap);
+  wrap.querySelector('.logi-when-hint').textContent = logisticsScheduleHint({ date, time }, saved);
+  if ((date === saved.date && time === saved.time) || !logisticsDateReady(date) || !time || logisticsScheduleSaving.has(moveId)) return;
+  const move = logisticsMoveByKey(moveId) || {};
+  logisticsScheduleSaving.add(moveId);
+  try {
+    await commitState(CONFIG.LOGISTICS_STATE_URL, {
+      ...logisticsIdentity(move), action: 'update_schedule', moveId, jobId: wrap.dataset.id,
+      reportDate: date, reportTime: time, requestedDate: date, requestedTime: time, scheduledDate: date, scheduledTime: time
+    });
+    const latest = logisticsScheduleDrafts.get(moveId);
+    if (latest && latest.date === date && latest.time === time) logisticsScheduleDrafts.delete(moveId);
+    redrawLogisticsKeepingFocus();
+    showToast('Logistics schedule saved.');
+  } catch (error) { showToast(error.message, true); }
+  finally { logisticsScheduleSaving.delete(moveId); }
+}
+function redrawLogisticsKeepingFocus() {
+  const active = document.activeElement, row = active?.closest?.('#logisticsMoves tr[data-move-key]');
+  const cls = row && ['logistics-date-input', 'logistics-time-input', 'logistics-driver-select', 'logistics-asset-select', 'logistics-notes-input', 'logistics-loads-input'].find(c => active.classList.contains(c));
+  renderLogistics();
+  if (cls) document.querySelector(`#logisticsMoves tr[data-move-key="${CSS.escape(row.dataset.moveKey)}"] .${cls}`)?.focus();
+}
+document.getElementById('logisticsMoves').addEventListener('input', event => {
+  const wrap = event.target.closest('.logi-when'); if (!wrap) return;
+  const { draft, saved } = noteLogisticsScheduleDraft(wrap);
+  wrap.querySelector('.logi-when-hint').textContent = logisticsScheduleHint(draft, saved);
+});
+document.getElementById('logisticsMoves').addEventListener('focusout', event => {
+  const wrap = event.target.closest('.logi-when');
+  if (wrap && !wrap.contains(event.relatedTarget)) saveLogisticsSchedule(wrap);
+});
+document.getElementById('logisticsMoves').addEventListener('keydown', event => {
+  const wrap = event.target.closest('.logi-when');
+  if (wrap && event.key === 'Enter') { event.preventDefault(); saveLogisticsSchedule(wrap); }
+});
+
 // Logistics notes: saved when the box loses focus (or Ctrl/Cmd+Enter); Esc puts it back.
 async function saveLogisticsNotes(input) {
   const move = logisticsMoveByKey(input.dataset.moveId); if (!move) return;
@@ -10408,31 +10491,11 @@ document.getElementById('logisticsMoves').addEventListener('click', event => {
       .finally(() => { assignAssetButton.disabled = false; assignAssetButton.textContent = assignAssetButton.dataset.assetKind === 'dump-truck' ? 'Add Dump Truck' : 'Add Vehicle'; });
     return;
   }
-  const scheduleEditButton = event.target.closest('.logistics-schedule-edit');
-  if (scheduleEditButton) {
-    const moveId = scheduleEditButton.dataset.moveId;
-    const current = window.logisticsScheduleOverride[moveId] || {};
-    window.logisticsScheduleOverride[moveId] = { ...current, locked: false };
-    persistTimeOverride('logisticsScheduleOverride', window.logisticsScheduleOverride);
+  const detailsButton = event.target.closest('.logi-details');
+  if (detailsButton) {
+    const key = detailsButton.dataset.moveId;
+    if (!logisticsOpenRows.delete(key)) logisticsOpenRows.add(key);
     renderLogistics();
-    return;
-  }
-  const scheduleLockButton = event.target.closest('.logistics-schedule-lock');
-  if (scheduleLockButton) {
-    const row = scheduleLockButton.closest('tr');
-    const date = row.querySelector('.logistics-date-input').value;
-    const time = row.querySelector('.logistics-time-input').value;
-    if (!date || !time) return showToast('Choose a Logistics date and time first.', true);
-    const moveId = scheduleLockButton.dataset.moveId;
-    const jobId = scheduleLockButton.dataset.id;
-    const move = (logisticsData.moves || []).find(m => String(m.moveId || m.id || '') === String(moveId)) || {};
-    scheduleLockButton.disabled = true;
-    commitState(CONFIG.LOGISTICS_STATE_URL, {
-      ...logisticsIdentity(move), action: 'update_schedule', moveId, jobId,
-      reportDate: date, reportTime: time, requestedDate: date, requestedTime: time, scheduledDate: date, scheduledTime: time
-    }).then(() => {
-      delete window.logisticsScheduleOverride[moveId]; renderLogistics(); showToast('Logistics schedule saved.');
-    }).catch(error => showToast(error.message, true)).finally(() => { scheduleLockButton.disabled = false; });
     return;
   }
   const removeButton = event.target.closest('.logistics-remove-driver');
